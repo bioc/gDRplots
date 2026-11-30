@@ -1,3 +1,6 @@
+## gDRplots 1.1.3 - 2026-11-30
+* add the `fit_id` and `solver` columns to the fits table of `get_provenance_tables()`
+
 ## gDRplots 1.1.2 - 2026-11-26
 * use `deparse1()` instead of `paste(deparse())` to satisfy `lintr` 3.4.0
 
