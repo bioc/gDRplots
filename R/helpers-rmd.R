@@ -968,15 +968,19 @@ prep_assoc_summary <- function(dir_path,
 #' Builds the tables shown in the "How These Numbers Were Produced" section of
 #' the processing report from the provenance that gDR records in each
 #' experiment (see \code{\link[gDRutils]{get_SE_provenance}}): one row per fit,
-#' with the function, its version, its settings and the model, and one row per
-#' processing step, described in a sentence.
+#' with the function, its version, its solver, its settings and the model, and
+#' one row per processing step, described in a sentence.
 #'
 #' @param x \code{MultiAssayExperiment} or \code{SummarizedExperiment}.
 #'
 #' @return A list with two \code{data.table}s:
 #' \itemize{
 #'   \item \code{fits}: one row per fit, with columns \code{assay},
-#'     \code{fit_source}, \code{fn}, \code{settings} and \code{model}.
+#'     \code{fit_source}, \code{fit_id}, \code{fn}, \code{solver},
+#'     \code{settings} and \code{model}. \code{fit_id} is the value in the
+#'     \code{fit_id} column of the assay rows the fit produced; a fit recorded
+#'     without one (older objects, curves delivered by PRISM) shows its
+#'     \code{fit_source}. \code{solver} is empty when no solver was recorded.
 #'   \item \code{steps}: one row per processing step, with columns \code{step}
 #'     and \code{description}.
 #' }
@@ -1012,7 +1016,9 @@ get_provenance_tables <- function(x) {
       experiment = if (is_mae) names(ses)[i] else NA_character_,
       assay = dt$assay,
       fit_source = dt$fit_source,
+      fit_id = dt$fit_id,
       fn = dt$fn,
+      solver = ifelse(is.na(dt$solver), "", dt$solver),
       settings = dt$fit_args,
       model = dt$model
     )
@@ -1020,7 +1026,8 @@ get_provenance_tables <- function(x) {
   if (NROW(fits) == 0L) {
     fits <- data.table::data.table(
       experiment = character(0), assay = character(0), fit_source = character(0),
-      fn = character(0), settings = character(0), model = character(0)
+      fit_id = character(0), fn = character(0), solver = character(0),
+      settings = character(0), model = character(0)
     )
   }
 

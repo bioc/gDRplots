@@ -13,7 +13,11 @@ get_provenance_tables(x)
 A list with two \code{data.table}s:
 \itemize{
   \item \code{fits}: one row per fit, with columns \code{assay},
-    \code{fit_source}, \code{fn}, \code{settings} and \code{model}.
+    \code{fit_source}, \code{fit_id}, \code{fn}, \code{solver},
+    \code{settings} and \code{model}. \code{fit_id} is the value in the
+    \code{fit_id} column of the assay rows the fit produced; a fit recorded
+    without one (older objects, curves delivered by PRISM) shows its
+    \code{fit_source}. \code{solver} is empty when no solver was recorded.
   \item \code{steps}: one row per processing step, with columns \code{step}
     and \code{description}.
 }
@@ -27,8 +31,8 @@ Both tables are empty for objects without provenance.
 Builds the tables shown in the "How These Numbers Were Produced" section of
 the processing report from the provenance that gDR records in each
 experiment (see \code{\link[gDRutils]{get_SE_provenance}}): one row per fit,
-with the function, its version, its settings and the model, and one row per
-processing step, described in a sentence.
+with the function, its version, its solver, its settings and the model, and
+one row per processing step, described in a sentence.
 }
 \examples{
 mae <- gDRutils::get_synthetic_data("small")
