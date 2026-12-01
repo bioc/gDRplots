@@ -977,6 +977,9 @@ test_that("get_provenance_tables lists fits and describes processing steps", {
   ))
   expect_identical(tables$fits$settings, sprintf("pcutoff = %s", .prov$pcutoff))
   expect_match(tables$fits$model, "log-logistic")
+  expect_identical(tables$fits$solver, "drc")
+  metrics <- gDRutils::convert_se_assay_to_dt(mae[["single-agent"]], "Metrics")
+  expect_identical(tables$fits$fit_id, unique(as.character(metrics$fit_id)))
 
   steps <- stats::setNames(tables$steps$description, tables$steps$step)
   expect_identical(names(steps), c("import", "create", "normalize", "average", "growth_rates"))
@@ -1013,10 +1016,43 @@ test_that("get_provenance_tables gives the same rows for an SE, without the expe
   tables_se <- get_provenance_tables(se)
   tables_mae <- get_provenance_tables(mae)
 
-  expect_identical(names(tables_se$fits), c("assay", "fit_source", "fn", "settings", "model"))
+  expect_identical(
+    names(tables_se$fits),
+    c("assay", "fit_source", "fit_id", "fn", "solver", "settings", "model")
+  )
   expect_identical(names(tables_se$steps), c("step", "description"))
   expect_equal(tables_se$fits, tables_mae$fits[, !"experiment"])
   expect_equal(tables_se$steps, tables_mae$steps[, !"experiment"])
+})
+
+
+test_that("get_provenance_tables separates fits under one fit_source, shows fit_source without fit_id", {
+  se <- .se_with_provenance()
+  se <- purrr::quietly(gDRutils::apply_fit)(
+    se = se,
+    fit_fn = gDRutils::fit_drug_response_metrics,
+    data_type = "single-agent",
+    output_assay = "Metrics",
+    fit_source = "gDR",
+    slicing_values = "GR",
+    fit_args = list(pcutoff = 0.5)
+  )$result
+  se <- gDRutils::record_fit_provenance(
+    se = se,
+    assay = "Metrics",
+    fit_source = "PRISM",
+    fn = function(se) se
+  )
+
+  fits <- get_provenance_tables(se)$fits
+  gdr <- fits[fits$fit_source == "gDR", ]
+  metrics <- gDRutils::convert_se_assay_to_dt(se, "Metrics")
+
+  expect_identical(NROW(gdr), 2L)
+  expect_setequal(gdr$fit_id, unique(as.character(metrics$fit_id)))
+  expect_setequal(gdr$settings, c(sprintf("pcutoff = %s", .prov$pcutoff), "pcutoff = 0.5"))
+  expect_identical(fits$fit_id[fits$fit_source == "PRISM"], "PRISM")
+  expect_identical(fits$solver[fits$fit_source == "PRISM"], "")
 })
 
 
@@ -1024,6 +1060,10 @@ test_that("get_provenance_tables returns empty tables without provenance", {
   tables <- get_provenance_tables(.small_without_provenance())
   expect_identical(names(tables), c("fits", "steps"))
   expect_identical(NROW(tables$fits), 0L)
+  expect_identical(
+    names(tables$fits),
+    c("experiment", "assay", "fit_source", "fit_id", "fn", "solver", "settings", "model")
+  )
   expect_identical(NROW(tables$steps), 0L)
   expect_identical(names(tables$steps), c("experiment", "step", "description"))
   expect_error(get_provenance_tables(data.frame()), "MultiAssayExperiment")
