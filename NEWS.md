@@ -1,3 +1,7 @@
+## gDRplots 1.1.4 - 2026-12-03
+* add `plot_dose_response_combo_series()` to draw the curves of a co-dilution or co-treatment drug pair
+* add `keep_all_groups` to `plot_dose_response_sa()` to keep every requested group in the legend
+
 ## gDRplots 1.1.3 - 2026-11-30
 * add the `fit_id` and `solver` columns to the fits table of `get_provenance_tables()`
 

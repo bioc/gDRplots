@@ -14,7 +14,8 @@ plot_dose_response_sa(
   colors_vec = NULL,
   plot_averaged_flag = TRUE,
   plot_fit_flag = TRUE,
-  fit_source = "gDR"
+  fit_source = "gDR",
+  keep_all_groups = FALSE
 )
 }
 \arguments{
@@ -47,6 +48,10 @@ missing, or extra entries fall back to the default palette
 \item{plot_fit_flag}{logical flag whether plot points with fitted values}
 
 \item{fit_source}{string source name for metrics}
+
+\item{keep_all_groups}{logical flag; if \code{TRUE}, the legend keeps every entry of
+\code{group_names} in the given order, also the ones without data in this plot, so that
+plots of the same groups have the same legend and colours}
 }
 \value{
 \code{ggplot} object containing plot of dose-response curves
