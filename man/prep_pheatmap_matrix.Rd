@@ -10,7 +10,8 @@ prep_pheatmap_matrix(
   metric = "xc50",
   fit_source = "gDR",
   experiment_type = gDRutils::get_supported_experiments("sa"),
-  remove_na_only = TRUE
+  remove_na_only = TRUE,
+  series_col = gDRutils::get_env_identifiers("concentration2")
 )
 }
 \arguments{
@@ -36,6 +37,9 @@ one of: "single-agent", "combination" or "co-dilution"}
 
 \item{remove_na_only}{logical flag; if \code{TRUE} (default), rows and columns
 with only missing values are removed from the matrix}
+
+\item{series_col}{string name of the column that tells the series of a drug pair apart
+for \code{experiment_type = "co-dilution"}; see \code{\link{pheatmap_with_anno_cd}}}
 }
 \value{
 matrix with values for selected metric with \code{CellLinName} in the rows

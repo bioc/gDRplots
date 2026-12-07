@@ -764,6 +764,40 @@ test_that("pheatmap_with_anno_cd works as expected", {
                "Assertion on 'annotation_colors' failed: Must be of type 'list'")
 })
 
+test_that("pheatmap_with_anno_cd keys the rows by series_col", {
+  se <- gDRutils::get_synthetic_data("combo_matrix_small")[[gDRutils::get_supported_experiments("combo")]]
+  dt_metrics <- gDRutils::convert_se_assay_to_dt(se = se, assay_name = "Metrics")
+
+  # co-dilution fits: one row per drug pair and ratio
+  dt_cd <- dt_metrics[dilution_drug == "codilution"]
+  out_cd <- pheatmap_with_anno_cd(dt_metrics = dt_cd, series_col = "ratio")
+  res_cd <- data.table::dcast(
+    data = dt_cd[normalization_type == "GR", ],
+    formula = CellLineName ~ paste(DrugName, "x", paste0(DrugName_2, "__", ratio)),
+    value.var = "xc50")
+  data.table::setkey(res_cd, NULL)
+  expect_equal(out_cd[["data"]][["matrix"]], res_cd)
+  expect_is(out_cd[["heatmap"]], "pheatmap")
+
+  # co-treatment fits: one row per drug pair and fixed concentration, with row annotations
+  dt_ct <- dt_metrics[dilution_drug == "drug_1"]
+  anno_row <- unique(dt_ct[, c("DrugName", "DrugName_2", "cotrt_value", "drug_moa"), with = FALSE])
+  out_ct <- pheatmap_with_anno_cd(dt_metrics = dt_ct, series_col = "cotrt_value", metric = "x_max",
+                                  annotation_row = anno_row)
+  expect_setequal(
+    setdiff(names(out_ct[["data"]][["matrix"]]), "CellLineName"),
+    unique(paste(dt_ct$DrugName, "x", paste0(dt_ct$DrugName_2, "__", dt_ct$cotrt_value))))
+  expect_equal(names(out_ct[["data"]][["annotation_row"]]), names(anno_row))
+  expect_is(out_ct[["heatmap"]], "pheatmap")
+
+  # the default key is Concentration_2, which the fits of a combination experiment do not have
+  expect_error(pheatmap_with_anno_cd(dt_metrics = dt_cd), "Concentration_2")
+  expect_error(pheatmap_with_anno_cd(dt_metrics = dt_cd, series_col = "dummy"), "series_col")
+  expect_error(pheatmap_with_anno_cd(dt_metrics = dt_ct, series_col = "cotrt_value",
+                                     annotation_row = anno_row[, -"cotrt_value"]),
+               "cotrt_value")
+})
+
 test_that("pheatmap_with_anno_combo works as expected", {
   mae <- gDRutils::get_synthetic_data("combo_matrix_small")
   se <- mae[[gDRutils::get_supported_experiments("combo")]]
