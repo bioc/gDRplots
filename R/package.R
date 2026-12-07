@@ -66,8 +66,6 @@ utils::globalVariables(
     "fontface",
     "xmin",
     "xmax",
-    "y",
-    "ratio",
-    "dose_"
+    "y"
   ),
   utils::packageName())

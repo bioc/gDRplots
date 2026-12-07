@@ -51,7 +51,9 @@ missing, or extra entries fall back to the default palette
 
 \item{keep_all_groups}{logical flag; if \code{TRUE}, the legend keeps every entry of
 \code{group_names} in the given order, also the ones without data in this plot, so that
-plots of the same groups have the same legend and colours}
+plots of the same groups have the same legend and colours; it has an effect only when
+\code{group_names} is given, and an empty plot (no data for \code{selection_name}) has no
+legend either way}
 }
 \value{
 \code{ggplot} object containing plot of dose-response curves

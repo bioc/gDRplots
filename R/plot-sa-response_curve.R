@@ -24,7 +24,9 @@
 #' @param fit_source string source name for metrics
 #' @param keep_all_groups logical flag; if \code{TRUE}, the legend keeps every entry of
 #'   \code{group_names} in the given order, also the ones without data in this plot, so that
-#'   plots of the same groups have the same legend and colours
+#'   plots of the same groups have the same legend and colours; it has an effect only when
+#'   \code{group_names} is given, and an empty plot (no data for \code{selection_name}) has no
+#'   legend either way
 #'
 #' @return \code{ggplot} object containing plot of dose-response curves
 #'
@@ -247,7 +249,11 @@ plot_dose_response_sa <- function(dt_metrics,
     data_range <- c(min_val, max_val)
 
     # prep color palette; with keep_all_groups the legend has every requested group
-    legend_groups <- if (keep_all_groups && length(group_names_requested)) group_names_requested else group_names
+    if (keep_all_groups && length(group_names_requested)) {
+      legend_groups <- group_names_requested
+    } else {
+      legend_groups <- group_names
+    }
     color_values <- .resolve_group_colors(group_names_requested = group_names_requested,
                                           group_names = legend_groups,
                                           colors_vec = colors_vec)
@@ -255,7 +261,13 @@ plot_dose_response_sa <- function(dt_metrics,
     if (!is.null(dt_avg)) dt_avg$group_var <- factor(dt_avg[[group_var]], levels = legend_groups)
     if (!is.null(dt_fit)) dt_fit$group_var <- factor(dt_fit[[group_var]], levels = legend_groups)
     # a legend key is drawn for a group without data only when the layer asks for it
-    show_legend <- if (keep_all_groups) TRUE else NA
+    if (keep_all_groups) {
+      show_legend <- TRUE
+      scale_limits <- legend_groups
+    } else {
+      show_legend <- NA
+      scale_limits <- NULL
+    }
 
     # final plot
     plt <-
@@ -264,7 +276,7 @@ plot_dose_response_sa <- function(dt_metrics,
       ggplot2::geom_hline(yintercept = 0.5, color = hline_color, linetype = "dashed") +
       ggplot2::scale_color_manual(values = color_values,
                                   name = ifelse(group_var == cellline_name, "Cell Line", "Drug"),
-                                  limits = if (keep_all_groups) legend_groups else NULL,
+                                  limits = scale_limits,
                                   drop = !keep_all_groups) +
       ggplot2::coord_cartesian(xlim = conc_range, ylim = data_range) +
       ggplot2::scale_x_continuous(breaks = -5:2, labels = c("1e-5", "1e-4", 10 ^ (-3:2))) +
