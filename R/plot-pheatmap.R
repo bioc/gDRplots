@@ -668,9 +668,14 @@ pheatmap_with_anno_sa <- function(
 
 #' Plot pretty heatmap with annotations for co-dilution data
 #'
+#' The rows of the heatmap are the series of the drug pairs, named
+#' \code{"DrugName x DrugName_2__<series_col>"}, and the columns are the cell lines.
+#'
 #' @param dt_metrics \code{data.table} representing data from the \code{Metrics} assay,
 #'  outputted by  \code{\link[gDRutils:convert_se_assay_to_dt]{gDRutils::convert_se_assay_to_dt}}
-#'  and co-dilution \code{SummarizedExperiment}
+#'  and co-dilution \code{SummarizedExperiment}, or combination \code{SummarizedExperiment}
+#'  reduced to one series per drug pair, \code{series_col} value and cell line
+#'  (for example the rows of one \code{dilution_drug})
 #' @param normalization_type string with normalization types to be selected
 #'                           one of: "GR" ("GRvalue") or "RV" ("RelativeViability")
 #' @param metric string name of the metric;
@@ -685,7 +690,7 @@ pheatmap_with_anno_sa <- function(
 #'   of the heatmap.
 #'   Each row defines the features for a specific row. The rows in the data and in the annotation
 #'   are matched using corresponding names from the required  \code{DrugName},
-#'   \code{DrugName_2} and \code{Concentration_2} columns.
+#'   \code{DrugName_2} and \code{series_col} columns.
 #'   Note that color schemes takes into account if the variable is continuous or discrete.
 #' @param cluster_rows logical flag whether indicating rows should be clustered;
 #'   the dendrogram will not be shown for the matrix with any dimension greater than 200.
@@ -704,6 +709,10 @@ pheatmap_with_anno_sa <- function(
 #'   without \code{CellLineName}), each list item is named vector with valid color name for
 #'   each value described in \code{annotation_row} and in \code{annotation_col}, respectively.
 #'   Not described elements will be colored by default.
+#' @param series_col string name of the column that tells the series of a drug pair apart:
+#'   \code{"Concentration_2"} (default, the concentration of drug 2), \code{"ratio"} (the dose
+#'   ratio of the co-dilution fits of a combination experiment) or \code{"cotrt_value"} (the
+#'   fixed concentration of the co-treatment fits of a combination experiment)
 #'
 #' @seealso \code{\link[pheatmap:pheatmap]{pheatmap::pheatmap}}
 #'
@@ -757,6 +766,14 @@ pheatmap_with_anno_sa <- function(
 #' hm_3 <- output[["heatmap"]]
 #' patchwork::wrap_elements(hm_3[["gtable"]])
 #'
+#' # co-dilution and co-treatment fits of a combination experiment
+#' se_combo <- gDRutils::get_synthetic_data("combo_matrix_small")[[gDRutils::get_supported_experiments("combo")]]
+#' dt_combo <- gDRutils::convert_se_assay_to_dt(se = se_combo, assay_name = "Metrics")
+#' output <- pheatmap_with_anno_cd(dt_metrics = dt_combo[dilution_drug == "codilution"],
+#'                                 series_col = "ratio")
+#' output <- pheatmap_with_anno_cd(dt_metrics = dt_combo[dilution_drug == "drug_1"],
+#'                                 series_col = "cotrt_value")
+#'
 #' @keywords pheat_ann
 #'
 #' @author Janina Smoła \email{janina.smola@@external.roche.com}
@@ -786,14 +803,16 @@ pheatmap_with_anno_cd <- function(
     distfun = compute_distances,
     annotation_row = NULL,
     annotation_col = NULL,
-    annotation_colors = NULL) {
+    annotation_colors = NULL,
+    series_col = gDRutils::get_env_identifiers("concentration2")) {
 
   cellline_name <- gDRutils::get_env_identifiers("cellline_name")
   drug_name <- gDRutils::get_env_identifiers("drug_name")
   drug_name_2 <- gDRutils::get_env_identifiers("drug_name2")
-  conc_2 <- gDRutils::get_env_identifiers("concentration2")
 
   checkmate::assert_data_table(dt_metrics)
+  checkmate::assert_string(series_col)
+  checkmate::assert_choice(series_col, choices = names(dt_metrics))
   checkmate::assert_choice(normalization_type, choices = c("GR", "RV"))
   numeric_columns <- names(dt_metrics)[vapply(dt_metrics, is.numeric, logical(1))]
   checkmate::assert_choice(metric, choices = numeric_columns)
@@ -806,7 +825,7 @@ pheatmap_with_anno_cd <- function(
   checkmate::assert_function(distfun)
   checkmate::assert_data_table(annotation_row, null.ok = TRUE)
   if (!is.null(annotation_row)) {
-    checkmate::assert_names(names(annotation_row), must.include = c(drug_name, drug_name_2, conc_2))
+    checkmate::assert_names(names(annotation_row), must.include = c(drug_name, drug_name_2, series_col))
   }
   checkmate::assert_data_table(annotation_col, null.ok = TRUE)
   if (!is.null(annotation_col)) {
@@ -829,7 +848,8 @@ pheatmap_with_anno_cd <- function(
                                   normalization_type = normalization_type,
                                   metric = metric,
                                   fit_source = fit_source,
-                                  experiment_type = gDRutils::get_supported_experiments("cd"))
+                                  experiment_type = gDRutils::get_supported_experiments("cd"),
+                                  series_col = series_col)
 
   # check completeness of annotation
   if (!is.null(annotation_col)) {
@@ -846,7 +866,7 @@ pheatmap_with_anno_cd <- function(
 
   if (!is.null(annotation_row)) {
     annotation_row$DrugCombination <-
-      paste(annotation_row[[drug_name]], "x", paste0(annotation_row[[drug_name_2]], "__", annotation_row[[conc_2]]))
+      paste(annotation_row[[drug_name]], "x", paste0(annotation_row[[drug_name_2]], "__", annotation_row[[series_col]]))
 
     if (!all(colnames(mat_cvd) %in% annotation_row[["DrugCombination"]])) {
       tab_missing_ann <- data.table::data.table(
@@ -854,13 +874,13 @@ pheatmap_with_anno_cd <- function(
       )
       data.table::setnames(tab_missing_ann, "missing", "DrugCombination")
       tab_missing_ann[, c(drug_name, drug_name_2) := data.table::tstrsplit(DrugCombination, " x ", fixed = TRUE)]
-      tab_missing_ann[, c(drug_name_2, conc_2) := data.table::tstrsplit(get(drug_name_2), "__", fixed = TRUE)]
-      tab_missing_ann[[conc_2]] <- as.numeric(tab_missing_ann[[conc_2]])
+      tab_missing_ann[, c(drug_name_2, series_col) := data.table::tstrsplit(get(drug_name_2), "__", fixed = TRUE)]
+      tab_missing_ann[[series_col]] <- as.numeric(tab_missing_ann[[series_col]])
 
       annotation_row <- data.table::rbindlist(list(annotation_row, tab_missing_ann), fill = TRUE)
     }
     # data.table::nafill does not support character
-    cols <- names(annotation_row)[!names(annotation_row) %in% c(drug_name, drug_name_2, conc_2, "DrugCombination")]
+    cols <- names(annotation_row)[!names(annotation_row) %in% c(drug_name, drug_name_2, series_col, "DrugCombination")]
     data.table::setorderv(annotation_row, cols = cols, na.last = TRUE)
     annotation_row[, (cols) := lapply(.SD, change_NA_into_char, "NA"), .SDcols = cols, drop = FALSE]
     # select annotation acc to matrix
@@ -869,7 +889,7 @@ pheatmap_with_anno_cd <- function(
 
     rownames(annotation_row) <- annotation_row[["DrugCombination"]] # required by pheatmap::pheatmap
     annotation_row <-
-      annotation_row[, .SD, .SDcols = -c(drug_name, drug_name_2, conc_2, "DrugCombination")]
+      annotation_row[, .SD, .SDcols = -c(drug_name, drug_name_2, series_col, "DrugCombination")]
     # order matrix
     mat_cvd <- mat_cvd[, rownames(annotation_row), drop = FALSE]
   }
@@ -1745,6 +1765,8 @@ get_hm_title <- function(metric = "xc50",
 #'                        one of: "single-agent", "combination" or "co-dilution"
 #' @param remove_na_only logical flag; if \code{TRUE} (default), rows and columns
 #'   with only missing values are removed from the matrix
+#' @param series_col string name of the column that tells the series of a drug pair apart
+#'   for \code{experiment_type = "co-dilution"}; see \code{\link{pheatmap_with_anno_cd}}
 #'
 #' @keywords pheat_ann
 #'
@@ -1778,12 +1800,12 @@ prep_pheatmap_matrix <- function(dt_response,
                                  metric = "xc50",
                                  fit_source = "gDR",
                                  experiment_type = gDRutils::get_supported_experiments("sa"),
-                                 remove_na_only = TRUE) {
+                                 remove_na_only = TRUE,
+                                 series_col = gDRutils::get_env_identifiers("concentration2")) {
 
   cellline_name <- gDRutils::get_env_identifiers("cellline_name")
   drug_name <- gDRutils::get_env_identifiers("drug_name")
   drug_name_2 <- gDRutils::get_env_identifiers("drug_name2")
-  conc_2 <- gDRutils::get_env_identifiers("concentration2")
 
   checkmate::assert_data_table(dt_response)
   checkmate::assert_choice(normalization_type, choices = c("GR", "RV"))
@@ -1792,6 +1814,10 @@ prep_pheatmap_matrix <- function(dt_response,
   checkmate::assert_string(fit_source, null.ok = TRUE)
   checkmate::assert_choice(experiment_type, choices = gDRutils::get_supported_experiments())
   checkmate::assert_flag(remove_na_only)
+  checkmate::assert_string(series_col)
+  if (experiment_type == gDRutils::get_supported_experiments("cd")) {
+    checkmate::assert_choice(series_col, choices = names(dt_response))
+  }
 
   # select data for normalization type
   filter_expr <- substitute(normalization_type == norm_type & fit_source == fit_src,
@@ -1815,7 +1841,7 @@ prep_pheatmap_matrix <- function(dt_response,
 
   } else if (experiment_type == gDRutils::get_supported_experiments("cd")) {
     tryCatch({
-      fm_string <- 'get(cellline_name) ~ paste(get(drug_name), "x", paste0(get(drug_name_2), "__", get(conc_2)))'
+      fm_string <- 'get(cellline_name) ~ paste(get(drug_name), "x", paste0(get(drug_name_2), "__", get(series_col)))'
       data.table::dcast(
         data = tab_response,
         formula = stats::as.formula(fm_string),

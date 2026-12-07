@@ -17,13 +17,16 @@ pheatmap_with_anno_cd(
   distfun = compute_distances,
   annotation_row = NULL,
   annotation_col = NULL,
-  annotation_colors = NULL
+  annotation_colors = NULL,
+  series_col = gDRutils::get_env_identifiers("concentration2")
 )
 }
 \arguments{
 \item{dt_metrics}{\code{data.table} representing data from the \code{Metrics} assay,
 outputted by  \code{\link[gDRutils:convert_se_assay_to_dt]{gDRutils::convert_se_assay_to_dt}}
-and co-dilution \code{SummarizedExperiment}}
+and co-dilution \code{SummarizedExperiment}, or combination \code{SummarizedExperiment}
+reduced to one series per drug pair, \code{series_col} value and cell line
+(for example the rows of one \code{dilution_drug})}
 
 \item{normalization_type}{string with normalization types to be selected
 one of: "GR" ("GRvalue") or "RV" ("RelativeViability")}
@@ -55,7 +58,7 @@ the default is \code{\link{compute_distances}} using Spearman method.}
 of the heatmap.
 Each row defines the features for a specific row. The rows in the data and in the annotation
 are matched using corresponding names from the required  \code{DrugName},
-\code{DrugName_2} and \code{Concentration_2} columns.
+\code{DrugName_2} and \code{series_col} columns.
 Note that color schemes takes into account if the variable is continuous or discrete.}
 
 \item{annotation_col}{\code{data.table} that specifies the annotations shown above the heatmap.
@@ -69,6 +72,11 @@ without \code{DrugName} and column names of \code{annotation_col} -
 without \code{CellLineName}), each list item is named vector with valid color name for
 each value described in \code{annotation_row} and in \code{annotation_col}, respectively.
 Not described elements will be colored by default.}
+
+\item{series_col}{string name of the column that tells the series of a drug pair apart:
+\code{"Concentration_2"} (default, the concentration of drug 2), \code{"ratio"} (the dose
+ratio of the co-dilution fits of a combination experiment) or \code{"cotrt_value"} (the
+fixed concentration of the co-treatment fits of a combination experiment)}
 }
 \value{
 A named list with elements:
@@ -83,7 +91,8 @@ A named list with elements:
 }
 }
 \description{
-Plot pretty heatmap with annotations for co-dilution data
+The rows of the heatmap are the series of the drug pairs, named
+\code{"DrugName x DrugName_2__<series_col>"}, and the columns are the cell lines.
 }
 \examples{
 mae <- gDRutils::get_synthetic_data("combo_codilution_small")
@@ -134,6 +143,14 @@ output <- pheatmap_with_anno_cd(dt_metrics = dt_metrics,
                                   dataset_name = "Co-dilution data"))
 hm_3 <- output[["heatmap"]]
 patchwork::wrap_elements(hm_3[["gtable"]])
+
+# co-dilution and co-treatment fits of a combination experiment
+se_combo <- gDRutils::get_synthetic_data("combo_matrix_small")[[gDRutils::get_supported_experiments("combo")]]
+dt_combo <- gDRutils::convert_se_assay_to_dt(se = se_combo, assay_name = "Metrics")
+output <- pheatmap_with_anno_cd(dt_metrics = dt_combo[dilution_drug == "codilution"],
+                                series_col = "ratio")
+output <- pheatmap_with_anno_cd(dt_metrics = dt_combo[dilution_drug == "drug_1"],
+                                series_col = "cotrt_value")
 
 }
 \seealso{
