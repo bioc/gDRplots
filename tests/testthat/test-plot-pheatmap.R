@@ -85,9 +85,9 @@ test_that("pheatmap_qc works as expected", {
   expect_is(hm_8, "pheatmap")
   expect_false("drug_026" %in% hm_8$gtable$grobs[[5]]$label)
 
-  # co-dilution experiment
+  # co-dilution data: a combination experiment with one dose ratio per drug pair
   mae <- gDRutils::get_synthetic_data("combo_codilution")
-  se_cd <- mae[[gDRutils::get_supported_experiments("cd")]]
+  se_cd <- mae[[gDRutils::get_supported_experiments("combo")]]
   dt_average_cd <- gDRutils::convert_se_assay_to_dt(se = se_cd,
                                                     assay_name = "Averaged")
 
@@ -187,6 +187,8 @@ test_that("pheatmap_with_anno_sa works as expected", {
   mae <- gDRutils::get_synthetic_data("combo_matrix_small")
   se <- mae[[gDRutils::get_supported_experiments("sa")]]
   dt_metrics <- gDRutils::convert_se_assay_to_dt(se = se, assay_name = "Metrics")
+  # a drug without effect: its GR xc50 values are infinite
+  dt_metrics[DrugName == "drug_021" & normalization_type == "GR", xc50 := Inf]
   dt_averaged <- gDRutils::convert_se_assay_to_dt(se = se, assay_name = "Averaged")
   dt_metrics_capped <-
     gDRutils::cap_assay_infinities(conc_assay_dt = dt_averaged,
@@ -544,16 +546,18 @@ test_that("pheatmap_with_anno_sa works as expected", {
 })
 
 test_that("pheatmap_with_anno_cd works as expected", {
+  # the co-dilution fits of a combination experiment: one series per drug pair and dose ratio,
+  # so every heatmap here keys its rows by the ratio
   mae <- gDRutils::get_synthetic_data("combo_codilution")
-  se <- mae[[gDRutils::get_supported_experiments("cd")]]
-  dt_metrics <- gDRutils::convert_se_assay_to_dt(se = se, assay_name = "Metrics")
+  se <- mae[[gDRutils::get_supported_experiments("combo")]]
+  dt_metrics <- gDRutils::convert_se_assay_to_dt(se = se, assay_name = "Metrics")[dilution_drug == "codilution"]
+  pheatmap_with_anno_cd <- function(...) gDRplots::pheatmap_with_anno_cd(..., series_col = "ratio")
 
   cdata <- SummarizedExperiment::colData(se)
-  rdata <- SummarizedExperiment::rowData(se)
 
   res_1 <- data.table::dcast(
     data = dt_metrics[normalization_type == "GR", ],
-    formula = CellLineName ~ paste(DrugName, "x", paste0(DrugName_2, "__", Concentration_2)),
+    formula = CellLineName ~ paste(DrugName, "x", paste0(DrugName_2, "__", ratio)),
     value.var = "xc50")
   data.table::setkey(res_1, NULL)
 
@@ -573,13 +577,13 @@ test_that("pheatmap_with_anno_cd works as expected", {
   expect_equal(sort(plt_1$gtable$grobs[[4]]$label), sort(cdata[["CellLineName"]]))
   expect_equal(
     sort(plt_1$gtable$grobs[[5]]$label),
-    sort(paste(rdata[["DrugName"]], "x", paste0(rdata[["DrugName_2"]], "__", rdata[["Concentration_2"]]))))
+    sort(unique(dt_metrics[, paste(DrugName, "x", paste0(DrugName_2, "__", ratio))])))
   expect_true(all(vapply(plt_1$gtable$grobs[[3]]$children[[1]]$gp$fill, is_valid_color, logical(1))))
 
   annotation_manual_col <-
     unique(dt_metrics[, c("CellLineName", "Tissue"), with = FALSE])
   annotation_manual_row <-
-    unique(dt_metrics[, c("DrugName", "DrugName_2", "Concentration_2", "drug_moa", "drug_moa_2"),
+    unique(dt_metrics[, c("DrugName", "DrugName_2", "ratio", "drug_moa", "drug_moa_2"),
                       with = FALSE])
   annotation_map <-
     get_ann_color_map(unique(dt_metrics[, c("Tissue", "drug_moa", "drug_moa_2"), with = FALSE]))
@@ -587,14 +591,14 @@ test_that("pheatmap_with_anno_cd works as expected", {
   # scenario 2: selected metric & normalization_type and annotations
   dt_metrics_2 <- data.table::copy(dt_metrics)
   dt_metrics_2 <- dt_metrics_2[DrugName %in% unique(dt_metrics[["DrugName"]])[1:3] &
-                                 Concentration_2 %in% unique(dt_metrics[["Concentration_2"]])[1:4]]
+                                 ratio %in% unique(dt_metrics[["ratio"]])[1:4]]
   res_2 <- data.table::dcast(
     data = dt_metrics_2[normalization_type == "RV", ],
-    formula = CellLineName ~ paste(DrugName, "x", paste0(DrugName_2, "__", Concentration_2)),
+    formula = CellLineName ~ paste(DrugName, "x", paste0(DrugName_2, "__", ratio)),
     value.var = "x_max")
   data.table::setkey(res_2, NULL)
   anno_manual_row_res_2 <-
-    unique(dt_metrics_2[, c("DrugName", "DrugName_2", "Concentration_2", "drug_moa", "drug_moa_2"),
+    unique(dt_metrics_2[, c("DrugName", "DrugName_2", "ratio", "drug_moa", "drug_moa_2"),
                         with = FALSE])
 
   col_pal <- c("#00008B", "#8B0000")
@@ -638,8 +642,9 @@ test_that("pheatmap_with_anno_cd works as expected", {
 
   # scenario 3: missing annotations row
   annotation_manual_row_res <- data.table::copy(annotation_manual_row)
-  annotation_manual_row_res[1:20, c("drug_moa", "drug_moa_2")] <- "NA"
-  annotation_manual_row_na <- annotation_manual_row_res[21:NROW(annotation_manual_row_res), ]
+  n_na <- floor(NROW(annotation_manual_row_res) / 2)
+  annotation_manual_row_res[seq_len(n_na), c("drug_moa", "drug_moa_2")] <- "NA"
+  annotation_manual_row_na <- annotation_manual_row_res[(n_na + 1):NROW(annotation_manual_row_res), ]
   annotation_map_na <- annotation_map[1:2]
 
   out_3 <- pheatmap_with_anno_cd(dt_metrics = dt_metrics,
@@ -663,7 +668,7 @@ test_that("pheatmap_with_anno_cd works as expected", {
   expect_true(is.na(plt_3[["tree_row"]])) # rows aren't clustered due cluster_cols = FALSE
   expect_true(is.na(plt_3[["tree_col"]])) # cols aren't clustered due cluster_rows = FALSE
   expect_true(all(.get_smooth_palette(50) %in% plt_3$gtable$grobs[[7]]$children[[1]]$gp$fill))
-  expect_length(plt_3$gtable$grobs[[1]]$children, 1) # no number
+  expect_length(plt_3$gtable$grobs[[1]]$children, 2) # numbers in the cells of a matrix up to 15 x 15
   expect_equal(
     c(plt_3$gtable$grobs[[6]]$children[[1]]$label, plt_3$gtable$grobs[[6]]$children[[4]]$label),
     c("drug_moa_2", "drug_moa"))
@@ -1231,21 +1236,22 @@ test_that("prep_pheatmap_matrix works as expected", {
                sort(unique(unique(dt_scores[, paste(DrugName, "x", DrugName_2)]))))
   expect_true(all(dt_scores[normalization_type == "RV"][["hsa_score"]] %in% mat_3))
 
-  # scenario: codilution data
+  # scenario: co-dilution fits of a combination experiment, keyed by the dose ratio
   mae <- gDRutils::get_synthetic_data("combo_codilution_small")
-  se_cd <- mae[[gDRutils::get_supported_experiments("cd")]]
+  se_cd <- mae[[gDRutils::get_supported_experiments("combo")]]
   dt_metrics_cd <- gDRutils::convert_se_assay_to_dt(se = se_cd,
-                                                    assay_name = "Metrics")
+                                                    assay_name = "Metrics")[dilution_drug == "codilution"]
 
   mat_4 <- prep_pheatmap_matrix(dt_response = dt_metrics_cd,
                                 metric = "x_max",
                                 normalization_type = "RV",
-                                experiment_type = gDRutils::get_supported_experiments("cd"))
+                                experiment_type = gDRutils::get_supported_experiments("cd"),
+                                series_col = "ratio")
   expect_is(mat_4, "matrix")
   expect_equal(sort(rownames(mat_4)), sort(unique(dt_metrics_cd[["CellLineName"]])))
   expect_equal(
     sort(colnames(mat_4)),
-    sort(unique(unique(dt_metrics_cd[, paste0(DrugName, " x ", DrugName_2, "__", Concentration_2)]))))
+    sort(unique(unique(dt_metrics_cd[, paste0(DrugName, " x ", DrugName_2, "__", ratio)]))))
   expect_true(all(dt_metrics_cd[normalization_type == "RV"][["x_max"]] %in% mat_4))
 
   # scenario: NA-row
@@ -1301,16 +1307,17 @@ test_that("prep_pheatmap_matrix works as expected", {
     "Unexpected data aggregation"
   )
 
-  ## co-dilution data
+  ## co-dilution fits of a combination experiment
   mae <- gDRutils::get_synthetic_data("combo_codilution")
-  se <- mae[[gDRutils::get_supported_experiments("cd")]]
-  dt_metrics <- gDRutils::convert_se_assay_to_dt(se = se, assay_name = "Metrics")
+  se <- mae[[gDRutils::get_supported_experiments("combo")]]
+  dt_metrics <- gDRutils::convert_se_assay_to_dt(se = se, assay_name = "Metrics")[dilution_drug == "codilution"]
   dt_metrics_dup <- data.table::rbindlist(list(dt_metrics, dt_metrics))
   expect_error(
     prep_pheatmap_matrix(
       dt_response = dt_metrics_dup,
       metric = "x_mean",
-      experiment_type = "co-dilution"
+      experiment_type = "co-dilution",
+      series_col = "ratio"
     ),
     "Unexpected data aggregation"
   )
@@ -1668,13 +1675,14 @@ test_that(".fill_pheatmap_annotation works as expected", {
 
   # codilution ----
   mae <- gDRutils::get_synthetic_data("combo_codilution_small")
-  se_cd <- mae[[gDRutils::get_supported_experiments("cd")]]
-  dt_metrics <- gDRutils::convert_se_assay_to_dt(se = se_cd, assay_name = "Metrics")
+  se_cd <- mae[[gDRutils::get_supported_experiments("combo")]]
+  dt_metrics <- gDRutils::convert_se_assay_to_dt(se = se_cd, assay_name = "Metrics")[dilution_drug == "codilution"]
 
   mat_cd <- prep_pheatmap_matrix(dt_response = dt_metrics,
                                  normalization_type = "GR",
                                  metric = "x_max",
-                                 experiment_type = gDRutils::get_supported_experiments("cd"))
+                                 experiment_type = gDRutils::get_supported_experiments("cd"),
+                                 series_col = "ratio")
   annotation_manual_cd_col <-
     unique(dt_metrics[, c("CellLineName", "Tissue"), with = FALSE])
 
@@ -1683,7 +1691,7 @@ test_that(".fill_pheatmap_annotation works as expected", {
                                             anno_var = cellline_name) # default
   expect_equal(annotation_5, annotation_manual_cd_col)
 
-  annotation_manual_cd_row <- unique(dt_metrics[, c("DrugName", "DrugName_2", "Concentration_2",
+  annotation_manual_cd_row <- unique(dt_metrics[, c("DrugName", "DrugName_2", "ratio",
                                                     "drug_moa", "drug_moa_2"),
                                                 with = FALSE])
   # TODO GDR-2791 annotation_6

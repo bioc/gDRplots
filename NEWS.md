@@ -1,3 +1,6 @@
+## gDRplots 1.1.5 - 2026-12-08
+* update the examples, vignette and tests for the co-dilution data of gDRtestData, now combination experiments
+
 ## gDRplots 1.1.4 - 2026-12-03
 * add `series_col` to `pheatmap_with_anno_cd()` to key the rows by the dose ratio or the fixed concentration of a fit
 

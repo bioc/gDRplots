@@ -718,24 +718,26 @@ pheatmap_with_anno_sa <- function(
 #'
 #' @examples
 #' mae <- gDRutils::get_synthetic_data("combo_codilution_small")
-#' se <- mae[[gDRutils::get_supported_experiments("cd")]]
+#' se <- mae[[gDRutils::get_supported_experiments("combo")]]
+#' # the co-dilution fits: one series per drug pair and dose ratio
 #' dt_metrics <- gDRutils::convert_se_assay_to_dt(se = se,
-#'                                                assay_name = "Metrics")
+#'                                                assay_name = "Metrics")[dilution_drug == "codilution"]
 #'
-#' output <- pheatmap_with_anno_cd(dt_metrics = dt_metrics)
+#' output <- pheatmap_with_anno_cd(dt_metrics = dt_metrics, series_col = "ratio")
 #' hm_1 <- output[["heatmap"]]
 #' patchwork::wrap_elements(hm_1[["gtable"]])
 #'
 #' annotation_manual_col <-
 #'   unique(dt_metrics[, c("CellLineName", "Tissue"), with = FALSE])
 #' annotation_manual_row <-
-#'   unique(dt_metrics[, c("DrugName", "DrugName_2", "Concentration_2",
+#'   unique(dt_metrics[, c("DrugName", "DrugName_2", "ratio",
 #'                         "drug_moa", "drug_moa_2"),
 #'                     with = FALSE])
 #' annotation_map <-
 #'   get_ann_color_map(unique(dt_metrics[, c("Tissue", "drug_moa", "drug_moa_2"), with = FALSE]))
 #'
 #' output <- pheatmap_with_anno_cd(dt_metrics = dt_metrics,
+#'                                 series_col = "ratio",
 #'                                 normalization_type = "RV",
 #'                                 metric = "x_mean",
 #'                                 colors_vec = c("darkblue", "grey90"),
@@ -757,6 +759,7 @@ pheatmap_with_anno_sa <- function(
 #' )
 #'
 #' output <- pheatmap_with_anno_cd(dt_metrics = dt_metrics,
+#'                                 series_col = "ratio",
 #'                                 annotation_col = annotation_manual,
 #'                                 annotation_colors = annotation_map,
 #'                                 hm_title = get_hm_title(

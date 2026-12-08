@@ -409,6 +409,9 @@ test_that("create_PRISM_plot_list_combo works as expected", {
                                                 assay_name = "scores")
   d_names <- "drug_011"
   d_names_2 <- "drug_021"
+  # drug 2 without effect along its own dilution: its xc50 values are infinite, so the association
+  # data of its series are empty
+  dt_metrics[DrugName == d_names & DrugName_2 == d_names_2 & dilution_drug == "drug_2", xc50 := Inf]
 
   meta_data_path <- system.file("testdata/Model.csv", package = "gDRplots")
   metadata_columns <- c("OncotreeLineage", "PatientRace")
