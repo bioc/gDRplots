@@ -103,8 +103,8 @@ prep_plot_chunk <- function(plt_list,
   .make_plot_code <- function(saved_path, plt_ref, chunk_label) {
     if (use_saved && !is.null(saved_path) && file.exists(saved_path)) {
       paste0(
-        "```{r ", chunk_label, ', echo = FALSE, out.width = "100%%"}\n',
-        'knitr::include_graphics("', saved_path, '")\n',
+        "```{r ", chunk_label, ', echo = FALSE, out.width = "100%"}\n',
+        "knitr::include_graphics(", encodeString(saved_path, quote = "\""), ")\n",
         "```\n\n"
       )
     } else {
@@ -116,7 +116,7 @@ prep_plot_chunk <- function(plt_list,
     group_name <- if (is.null(names(plt_list)[nm])) {
       nm
     } else {
-      names(plt_list)[nm]
+      .escape_md_text(names(plt_list)[nm])
     }
     if (inherits(plt_list[[nm]], "list")) {
       # nested list - use tabset options
@@ -131,12 +131,12 @@ prep_plot_chunk <- function(plt_list,
         item_name <- if (is.null(names(plt_list[[nm]])[i_nm])) {
           i_nm
         } else {
-          names(plt_list[[nm]])[i_nm]
+          .escape_md_text(names(plt_list[[nm]])[i_nm])
         }
 
         chunk_label <- sprintf("%s_%s_%s",
           chunk_name,
-          gsub(" ", "", group_name, fixed = TRUE),
+          formatC(nm, width = nchar(NROW(plt_list)) + 1, flag = "0"),
           formatC(i_nm, width = nchar(NROW(plt_list[[nm]])) + 1, flag = "0")
         )
         plt_ref <- sprintf("%s[[%d]][[%d]]", plt_list_name, nm, i_nm)
@@ -148,10 +148,10 @@ prep_plot_chunk <- function(plt_list,
           if (!is.null(dwn_list)) c(create_download_link(dwn_list[[nm]][[i_nm]]), "\n"),
           .make_plot_code(saved_path, plt_ref, chunk_label)
         )
-        knitr::knit_expand(text = chunk)
+        paste(chunk, collapse = "\n")
       })
 
-      c(knitr::knit_expand(text = header), unlist(item_chunks))
+      c(header, unlist(item_chunks))
 
     } else {
       # not nested - no tabset, access element by index
@@ -168,7 +168,7 @@ prep_plot_chunk <- function(plt_list,
         if (!is.null(dwn_list)) c(create_download_link(dwn_list[[nm]]), "\n"),
         .make_plot_code(saved_path, plt_ref, chunk_label)
       )
-      knitr::knit_expand(text = chunk)
+      paste(chunk, collapse = "\n")
     }
   })
 }
@@ -266,25 +266,29 @@ prep_nested_plot_chunk <- function(plt_list,
     )
   if (!link_structure_condition) link_list <- NULL
 
-  lapply(names(plt_list), function(nm_1) {
+  lapply(seq_along(plt_list), function(i_1) {
+    nm_1 <- names(plt_list)[i_1]
     c(
-      sprintf("%s %s {.tabset}\n\n", lvl_1, nm_1),
+      sprintf("%s %s {.tabset}\n\n", lvl_1, .escape_md_text(nm_1)),
       unlist(
-        lapply(names(plt_list[[nm_1]]), function(nm_2) {
+        lapply(seq_along(plt_list[[i_1]]), function(i_2) {
+          nm_2 <- names(plt_list[[i_1]])[i_2]
           c(
-            sprintf("%s %s {.tabset .tabset-fade .tabset-pills}\n\n", lvl_2, nm_2),
+            sprintf("%s %s {.tabset .tabset-fade .tabset-pills}\n\n", lvl_2, .escape_md_text(nm_2)),
             unlist(
-              lapply(names(plt_list[[nm_1]][[nm_2]]), function(nm_norm) {
+              lapply(seq_along(plt_list[[i_1]][[i_2]]), function(i_norm) {
+                nm_norm <- names(plt_list[[i_1]][[i_2]])[i_norm]
                 norm_title <- switch(nm_norm,
                                      "RV" = "Relative Viability",
                                      "GR" = "GR Value")
                 c(
                   sprintf("%s %s {.tabset .tabset-dropdown}\n\n", lvl_3, norm_title),
                   unlist(
-                    lapply(names(plt_list[[nm_1]][[nm_2]][[nm_norm]]), function(nm_vis) {
+                    lapply(seq_along(plt_list[[i_1]][[i_2]][[i_norm]]), function(i_vis) {
+                      nm_vis <- names(plt_list[[i_1]][[i_2]][[i_norm]])[i_vis]
 
-                      chunk_name <- sprintf("%s__%s_%s_%s_%s",
-                                            chunk_name, nm_1, nm_2, nm_norm, nm_vis)
+                      # names are data: the label and the plot reference are built from indices only
+                      chunk_label <- sprintf("%s__%d_%d_%d_%d", chunk_name, i_1, i_2, i_norm, i_vis)
 
                       link_vis <- if (!is.null(link_list)) {
                         c(create_zoom_link(link_list[[nm_1]][[nm_2]][[nm_norm]][[nm_vis]]), "\n")
@@ -298,18 +302,18 @@ prep_nested_plot_chunk <- function(plt_list,
                         ""
                       }
 
-                      plt_list_name <- sprintf('%s[["%s"]][["%s"]][["%s"]]',
-                                               plt_list_name, nm_1, nm_2, nm_norm)
+                      plt_ref <- sprintf("%s[[%d]][[%d]][[%d]][[%d]]",
+                                         plt_list_name, i_1, i_2, i_norm, i_vis)
 
                       chunk <- c(
-                        sprintf("%s %s \n\n", lvl_4, nm_vis),
+                        sprintf("%s %s \n\n", lvl_4, .escape_md_text(nm_vis)),
                         link_vis,
                         link_dwn,
-                        sprintf("```{r %s, echo = FALSE}\n", chunk_name),
-                        sprintf('%s[["{{nm_vis}}"]] \n```\n\n', plt_list_name)
+                        sprintf("```{r %s, echo = FALSE}\n", chunk_label),
+                        sprintf("%s \n```\n\n", plt_ref)
                       )
 
-                      knitr::knit_expand(text = chunk)
+                      paste(chunk, collapse = "\n")
                     })
                   )
                 )
@@ -320,6 +324,60 @@ prep_nested_plot_chunk <- function(plt_list,
       )
     )
   })
+}
+
+#' Escape a name for use as markdown text
+#'
+#' Drug, cell-line and other data names end up in report headers that are passed to
+#' \code{knitr::knit()} and then to pandoc. Backticks there would run as inline R code, a newline
+#' could open a new code chunk, and braces, brackets or HTML would be read as markup. The function
+#' turns control characters (newlines included) into spaces and replaces the characters with a
+#' meaning in markdown, HTML or knitr by HTML entities, which pandoc renders as the original
+#' characters. Quotes are encoded too, so pandoc does not curl them (a prime in a chemical name
+#' stays a prime). Common punctuation such as \code{-}, \code{_}, \code{.} and parentheses is kept.
+#'
+#' @param x character (or coercible) vector
+#'
+#' @return character vector of the same length, safe to paste into markdown text
+#'
+#' @keywords internal
+.escape_md_text <- function(x) {
+  x <- gsub("[[:cntrl:]]+", " ", as.character(x))
+  .encode_html_entities(x, c("&", "<", ">", "\\", "`", "*", "[", "]", "{", "}", "$", "#", "~", "^", "@", "|",
+                              "\"", "'"))
+}
+
+#' Escape a value for use inside a double-quoted HTML attribute
+#'
+#' Keeps the value the browser sees unchanged (a link still points to the same file), while a
+#' quote cannot close the attribute and a backtick or newline cannot be read by
+#' \code{knitr::knit()} as inline code or a code chunk.
+#'
+#' @param x character (or coercible) vector
+#'
+#' @return character vector of the same length
+#'
+#' @keywords internal
+.escape_html_attr <- function(x) {
+  .encode_html_entities(as.character(x), c("&", "\"", "'", "<", ">", "`", "\n", "\r"))
+}
+
+#' Replace characters by numeric HTML entities
+#'
+#' Works character by character in a single pass, so the entities it inserts are never escaped again.
+#'
+#' @param x character vector
+#' @param chars character vector of single characters to replace
+#'
+#' @return character vector of the same length as \code{x}
+#'
+#' @keywords internal
+.encode_html_entities <- function(x, chars) {
+  vapply(strsplit(x, "", fixed = TRUE), function(ch) {
+    hit <- ch %in% chars
+    ch[hit] <- sprintf("&#%d;", vapply(ch[hit], utf8ToInt, integer(1)))
+    paste(ch, collapse = "")
+  }, character(1), USE.NAMES = FALSE)
 }
 
 #' Escape colon and hash
@@ -586,7 +644,8 @@ prep_double_table_chunk <- function(tbl_list,
   dwn_structure_condition <- all(names(tbl_list) %in% names(dwn_list))
   if (!dwn_structure_condition) dwn_list <- NULL
 
-  lapply(names(tbl_list), function(cell_line) {
+  lapply(seq_along(tbl_list), function(i_cl) {
+    cell_line <- names(tbl_list)[i_cl]
     tabset_string <- if (is.null(tabset_options)) {
       ""
     } else {
@@ -594,18 +653,21 @@ prep_double_table_chunk <- function(tbl_list,
     }
 
     header <- c(
-      sprintf("%s %s %s\n\n", lvl, cell_line, tabset_string),
+      sprintf("%s %s %s\n\n", lvl, .escape_md_text(cell_line), tabset_string),
       if (!is.null(dwn_list)) c(create_download_link(dwn_list[[cell_line]]), "\n")
     )
 
-    item_chunks <- lapply(names(tbl_list[[cell_line]]), function(metric) {
+    item_chunks <- lapply(seq_along(tbl_list[[i_cl]]), function(i_metric) {
+      metric <- names(tbl_list[[i_cl]])[i_metric]
+      # names are data: the label and the table reference are built from indices only
+      tbl_ref <- sprintf("%s[[%d]][[%d]]", tbl_list_name, i_cl, i_metric)
 
       if (!is.null(sorting_opts) && length(sorting_opts) > 0) {
         sort_orders <- ifelse(grepl("^-", sorting_opts), "desc", "asc")
         sorted_columns <- gsub("^-", "", sorting_opts)
 
         # check for column existence and filter out non-existing columns
-        available_columns <- names(tbl_list[[cell_line]][[metric]])
+        available_columns <- names(tbl_list[[i_cl]][[i_metric]])
         valid_indices <- match(sorted_columns, available_columns, nomatch = 0)
         valid_indices <- valid_indices[valid_indices > 0]
         sort_orders <- sort_orders[match(sorted_columns, available_columns, nomatch = 0) > 0]
@@ -622,32 +684,29 @@ prep_double_table_chunk <- function(tbl_list,
       }
 
       chunk <- c(
-        sprintf("%s# %s\n", inner_lvl, metric),
-        sprintf("```{r %s_%s_%s, echo = FALSE}\n%s \n```\n\n",
+        sprintf("%s# %s\n", inner_lvl, .escape_md_text(metric)),
+        sprintf("```{r %s_%d_%d, echo = FALSE}\n%s \n```\n\n",
                 chunk_name,
-                cell_line,
-                metric,
+                i_cl,
+                i_metric,
                 paste0(
                   "DT::formatRound(",
                   "generate_datatable(",
-                  tbl_list_name,
-                  "[[\"", cell_line, "\"]][[\"", metric, "\"]], ",
+                  tbl_ref, ", ",
                   "options = ",
                   paste0("list(scrollX = TRUE, dom = \"t\"",
                          if (!is.null(order_list)) paste0(", order = ", deparse(order_list)),
                          ")"),
                   "), ",
-                  "columns = names(Filter(is.numeric, ",
-                  tbl_list_name,
-                  "[[\"", cell_line, "\"]][[\"", metric, "\"]])), ",
+                  "columns = names(Filter(is.numeric, ", tbl_ref, ")), ",
                   "digits = 5)"
                 )
         )
       )
-      knitr::knit_expand(text = chunk)
+      paste(chunk, collapse = "\n")
     })
 
-    c(knitr::knit_expand(text = header), unlist(item_chunks))
+    c(paste(header, collapse = "\n"), unlist(item_chunks))
   })
 }
 
@@ -681,7 +740,7 @@ create_zoom_link <- function(img_path,
     ""
   } else {
     sprintf("<a href=\"%s\" target=\"_blank\">\U1F50D %s</a>",
-            img_path, link_txt)
+            .escape_html_attr(img_path), link_txt)
   }
 }
 
@@ -715,7 +774,7 @@ create_download_link <- function(dwn_path,
     ""
   } else {
     sprintf("<a href=\"%s\" download>\U0001F4BE %s</a>",
-            dwn_path, link_txt)
+            .escape_html_attr(dwn_path), link_txt)
   }
 }
 

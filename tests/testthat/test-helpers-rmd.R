@@ -1174,3 +1174,148 @@ test_that(".describe_provenance_step lists the settings of an unknown step", {
   )
   expect_error(.describe_provenance_step("custom", "not a list"))
 })
+
+# Names a dataset could carry that are also R code or knitr markup. Each one sets the
+# `gdr_name_code_ran` option if any of it runs, which the tests below check for.
+code_in_names <- c(
+  braces = "Drug {{options(gdr_name_code_ran = TRUE)}}",
+  inline = "Cell `r options(gdr_name_code_ran = TRUE)`",
+  chunk = "Line\n```{r}\noptions(gdr_name_code_ran = TRUE)\n```",
+  quote = "Quote\"]]; options(gdr_name_code_ran = TRUE); x[[\""
+)
+# The same names as they should appear in a markdown header: shown as written, with the
+# newlines turned into spaces and the markdown and knitr syntax replaced by HTML entities.
+code_in_names_md <- c(
+  braces = "Drug &#123;&#123;options(gdr_name_code_ran = TRUE)&#125;&#125;",
+  inline = "Cell &#96;r options(gdr_name_code_ran = TRUE)&#96;",
+  chunk = "Line &#96;&#96;&#96;&#123;r&#125; options(gdr_name_code_ran = TRUE) &#96;&#96;&#96;",
+  quote = "Quote&#34;&#93;&#93;; options(gdr_name_code_ran = TRUE); x&#91;&#91;&#34;"
+)
+
+knit_chunks <- function(chunks, envir) {
+  withr::local_dir(withr::local_tempdir())
+  # DT tables print as HTML widgets only when knitr knows the output is HTML
+  pandoc_to <- knitr::opts_knit$get("rmarkdown.pandoc.to")
+  knitr::opts_knit$set(rmarkdown.pandoc.to = "html")
+  withr::defer(knitr::opts_knit$set(rmarkdown.pandoc.to = pandoc_to))
+  knitr::knit(text = unlist(chunks), quiet = TRUE, envir = envir)
+}
+
+chunk_labels <- function(chunks) {
+  lines <- unlist(strsplit(unlist(chunks), "\n", fixed = TRUE))
+  sub("^```\\{r ([^,}]*).*$", "\\1", grep("^```\\{r", lines, value = TRUE))
+}
+
+test_that(".escape_md_text shows names as written in markdown", {
+  expect_identical(.escape_md_text(unname(code_in_names)), unname(code_in_names_md))
+  expect_identical(.escape_md_text("a&b <i>x</i>"), "a&#38;b &#60;i&#62;x&#60;/i&#62;")
+  expect_identical(.escape_md_text("A-1 (B_2), c.3"), "A-1 (B_2), c.3")
+  expect_identical(.escape_md_text("N,N'-bis \"x\""), "N,N&#39;-bis &#34;x&#34;")
+  expect_identical(.escape_md_text(7L), "7")
+})
+
+test_that(".escape_html_attr keeps a value intact inside a double-quoted attribute", {
+  expect_identical(.escape_html_attr("plots/a b.svg"), "plots/a b.svg")
+  expect_identical(.escape_html_attr("p/`r x`\"<&'.svg"), "p/&#96;r x&#96;&#34;&#60;&#38;&#39;.svg")
+  expect_identical(.escape_html_attr("a\nb\rc"), "a&#10;b&#13;c")
+})
+
+test_that("prep_plot_chunk does not run code from plot names", {
+  options(gdr_name_code_ran = NULL)
+  withr::defer(options(gdr_name_code_ran = NULL))
+  flat <- as.list(sprintf("plot %d", seq_along(code_in_names)))
+  names(flat) <- code_in_names
+  nested <- list(flat, flat)
+  names(nested) <- code_in_names[c("inline", "quote")]
+  links <- lapply(code_in_names, function(nm) file.path("plots", paste0(nm, ".svg")))
+
+  res_flat <- prep_plot_chunk(flat, "flat", link_list = links, dwn_list = links)
+  res_nested <- prep_plot_chunk(nested, "nested")
+  expect_null(getOption("gdr_name_code_ran"))
+
+  expect_identical(chunk_labels(res_flat), sprintf("flat_%02d", seq_along(flat)))
+  expect_identical(chunk_labels(res_nested),
+                   sprintf("nested_%02d_%02d", rep(1:2, each = 4), rep(1:4, 2)))
+  headers <- grep("^#", unlist(strsplit(unlist(res_flat), "\n", fixed = TRUE)), value = TRUE)
+  expect_identical(headers, sprintf("### %s", unname(code_in_names_md)))
+  expect_identical(vapply(res_nested, `[`, character(1), 1),
+                   sprintf("### %s {.tabset .tabset-dropdown}\n\n", unname(code_in_names_md[c("inline", "quote")])))
+
+  out <- knit_chunks(c(res_flat, res_nested), envir = list2env(list(flat = flat, nested = nested)))
+  expect_null(getOption("gdr_name_code_ran"))
+  expect_true(all(sprintf("## [1] \"plot %d\"", seq_along(flat)) %in% strsplit(out, "\n")[[1]]))
+})
+
+test_that("prep_plot_chunk passes saved plot paths to include_graphics as string literals", {
+  options(gdr_name_code_ran = NULL)
+  withr::defer(options(gdr_name_code_ran = NULL))
+  dir <- withr::local_tempdir()
+  path <- file.path(dir, "a\"); options(gdr_name_code_ran = TRUE); (\".svg")
+  file.create(path)
+  res <- prep_plot_chunk(list(p = "plot"), "saved", saved_plot_list = list(path))
+  code <- grep("^knitr::include_graphics", strsplit(res[[1]], "\n", fixed = TRUE)[[1]], value = TRUE)
+  exprs <- parse(text = code)
+  expect_length(exprs, 1L)
+  expect_identical(exprs[[1]][[2]], path)
+  expect_true(grepl('out.width = "100%"}', res[[1]], fixed = TRUE))
+  expect_null(getOption("gdr_name_code_ran"))
+})
+
+test_that("prep_nested_plot_chunk does not run code from plot names", {
+  options(gdr_name_code_ran = NULL)
+  withr::defer(options(gdr_name_code_ran = NULL))
+  vis <- as.list(sprintf("plot %d", seq_along(code_in_names)))
+  names(vis) <- code_in_names
+  nested <- list(list(RV = vis))
+  names(nested) <- code_in_names[["quote"]]
+  nested <- list(nested)
+  names(nested) <- code_in_names[["braces"]]
+
+  res <- prep_nested_plot_chunk(nested, "nest")
+  expect_null(getOption("gdr_name_code_ran"))
+
+  expect_identical(chunk_labels(res), sprintf("nest__1_1_1_%d", seq_along(vis)))
+  lines <- unlist(strsplit(unlist(res), "\n", fixed = TRUE))
+  expect_true(sprintf("## %s {.tabset}", code_in_names_md[["braces"]]) %in% lines)
+  expect_true(sprintf("### %s {.tabset .tabset-fade .tabset-pills}", code_in_names_md[["quote"]]) %in% lines)
+  expect_true(all(sprintf("##### %s ", code_in_names_md) %in% lines))
+
+  out <- knit_chunks(res, envir = list2env(list(nested = nested)))
+  expect_null(getOption("gdr_name_code_ran"))
+  expect_true(all(sprintf("## [1] \"plot %d\"", seq_along(vis)) %in% strsplit(out, "\n")[[1]]))
+})
+
+test_that("prep_double_table_chunk does not run code from table names", {
+  options(gdr_name_code_ran = NULL)
+  withr::defer(options(gdr_name_code_ran = NULL))
+  metrics <- lapply(seq_along(code_in_names), function(i) data.table::data.table(value = i + 0.5))
+  names(metrics) <- code_in_names
+  tables <- list(metrics, metrics)
+  names(tables) <- code_in_names[c("chunk", "quote")]
+
+  res <- prep_double_table_chunk(tables, "tbl")
+  expect_null(getOption("gdr_name_code_ran"))
+
+  expect_identical(chunk_labels(res), sprintf("tbl_%d_%d", rep(1:2, each = 4), rep(1:4, 2)))
+  lines <- unlist(strsplit(unlist(res), "\n", fixed = TRUE))
+  expect_true(all(sprintf("### %s {.tabset .tabset-dropdown}", code_in_names_md[c("chunk", "quote")]) %in% lines))
+  expect_true(all(sprintf("#### %s", code_in_names_md) %in% lines))
+
+  out <- knit_chunks(res, envir = list2env(list(tables = tables), parent = environment(prep_double_table_chunk)))
+  expect_null(getOption("gdr_name_code_ran"))
+  expect_true(grepl("datatables", out, fixed = TRUE))
+})
+
+test_that("link helpers do not let a path break out of the link", {
+  options(gdr_name_code_ran = NULL)
+  withr::defer(options(gdr_name_code_ran = NULL))
+  path <- "plots/`r options(gdr_name_code_ran = TRUE)`\" onclick=\"x.svg"
+  zoom <- create_zoom_link(path)
+  dwn <- create_download_link(path)
+  expect_identical(zoom, sprintf("<a href=\"%s\" target=\"_blank\">\U1F50D Zoom In for Details</a>",
+                                 .escape_html_attr(path)))
+  expect_identical(dwn, sprintf("<a href=\"%s\" download>\U0001F4BE Download Table</a>",
+                                .escape_html_attr(path)))
+  knit_chunks(c(zoom, dwn), envir = new.env())
+  expect_null(getOption("gdr_name_code_ran"))
+})
