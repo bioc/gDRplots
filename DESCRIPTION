@@ -1,7 +1,7 @@
 Package: gDRplots
 Title: 'gDRplots'
-Version: 1.1.5
-Date: 2026-12-07
+Version: 1.1.6
+Date: 2026-12-09
 Authors@R: c(
              person("Marc", "Hafner", role=c("aut"), comment = c(ORCID = "0000-0003-1337-7598")),
              person("Luca", "Gerosa", role = "aut", comment = c(ORCID = "0000-0001-6805-9410")),
@@ -46,7 +46,7 @@ Imports:
 Suggests:
     BiocStyle,
     colorspace,
-    gDRtestData (>= 1.6.0),
+    gDRtestData (>= 1.13.5),
     gDRstyle (>= 1.6.0),
     heatmaply,
     jsonlite,

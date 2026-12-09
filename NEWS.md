@@ -1,3 +1,6 @@
+## gDRplots 1.1.6 - 2026-12-09
+* update the examples, vignette and tests for the co-dilution data of gDRtestData, now combination experiments
+
 ## gDRplots 1.1.5 - 2026-12-07
 * add `plot_dose_response_combo_series()` to draw the curves of a co-dilution or co-treatment drug pair
 * add `keep_all_groups` to `plot_dose_response_sa()` to keep every requested group in the legend

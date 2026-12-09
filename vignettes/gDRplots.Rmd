@@ -88,22 +88,22 @@ dt_metrics_sa_capped <-
                        capping_fold = 5)
 ```
 
-* codilution experiment (synthetic data)
+* co-dilution data (synthetic data), a combination experiment with one dose ratio per drug pair
 ```{r cd_data, warning = FALSE, message = FALSE}
 mae <- get_synthetic_data("combo_codilution_small")
-cd_name <- get_supported_experiments("cd")
-se_cd <- mae[[cd_name]]
+se_cd <- mae[[get_supported_experiments("combo")]]
 
 dt_norm_cd <-
   convert_se_assay_to_dt(se = se_cd,
                          assay_name =  "Normalized",
                          unify_metadata = TRUE,
                          merge_additional_variables = TRUE)
+# the co-dilution fits, along the total concentration of each dose ratio
 dt_metrics_cd <-
   convert_se_assay_to_dt(se = se_cd,
                          assay_name = "Metrics",
                          unify_metadata = TRUE,
-                         merge_additional_variables = TRUE)
+                         merge_additional_variables = TRUE)[dilution_drug == "codilution"]
 dt_average_cd <-
   convert_se_assay_to_dt(se = se_cd,
                          assay_name = "Averaged",
@@ -303,7 +303,7 @@ plot_boxplot_metric_sa_by_grp(dt_metrics_sa_capped,
 
 ### Co-dilution Data
 
-The **pheatmap_with_anno_cd** function is dedicated to co-dilution experiments to generate a heatmap.
+The **pheatmap_with_anno_cd** function generates a heatmap of the co-dilution or co-treatment fits of a combination experiment, with one column per drug pair and dose series. `series_col` names the column that tells the series apart: `ratio` for co-dilution fits and `cotrt_value` for co-treatment fits.
 
 Additionally, rows are annotated by `Tissue` and columns - by `drug MOA` and `drug MOA 2`. Users can also use their own annotations.
 
@@ -313,11 +313,12 @@ This function returns the heatmap itself and a list of tables with data: a matri
 annotation_manual_col <-
   unique(dt_metrics_cd[, c("CellLineName", "Tissue"), with = FALSE])
 annotation_manual_row <-
-  unique(dt_metrics_cd[, c("DrugName", "DrugName_2", "Concentration_2",
+  unique(dt_metrics_cd[, c("DrugName", "DrugName_2", "ratio",
                            "drug_moa", "drug_moa_2"), with = FALSE])
 
 output <- pheatmap_with_anno_cd(
   dt_metrics = dt_metrics_cd,
+  series_col = "ratio",
   annotation_row = annotation_manual_row,
   annotation_col = annotation_manual_col)
 hm <- output[["heatmap"]]
