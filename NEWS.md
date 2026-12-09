@@ -1,5 +1,6 @@
 ## gDRplots 1.1.5 - 2026-12-08
-* stop the report helpers from running drug and cell-line names as R code: `prep_plot_chunk()`, `prep_nested_plot_chunk()` and `prep_double_table_chunk()` no longer use `knitr::knit_expand()`, refer to plots and tables by index, build chunk labels from indices only and escape names in headers; `create_zoom_link()` and `create_download_link()` escape the path, and saved plot paths are quoted as R strings
+* fix report helpers running drug and cell-line names as R code; drop `knitr::knit_expand()` from the chunk builders
+* use indices for chunk labels and plot references, and HTML entities for names in headers and paths in links
 * fix `out.width` of saved plots in `prep_plot_chunk()` (`100%` instead of `100%%`)
 
 ## gDRplots 1.1.4 - 2026-12-03
