@@ -22,6 +22,11 @@
 #' @param plot_averaged_flag logical flag whether plot points with average values
 #' @param plot_fit_flag logical flag whether plot points with fitted values
 #' @param fit_source string source name for metrics
+#' @param keep_all_groups logical flag; if \code{TRUE}, the legend keeps every entry of
+#'   \code{group_names} in the given order, also the ones without data in this plot, so that
+#'   plots of the same groups have the same legend and colours; it has an effect only when
+#'   \code{group_names} is given, and an empty plot (no data for \code{selection_name}) has no
+#'   legend either way
 #'
 #' @return \code{ggplot} object containing plot of dose-response curves
 #'
@@ -107,7 +112,8 @@ plot_dose_response_sa <- function(dt_metrics,
                                   colors_vec = NULL,
                                   plot_averaged_flag = TRUE,
                                   plot_fit_flag = TRUE,
-                                  fit_source = "gDR") {
+                                  fit_source = "gDR",
+                                  keep_all_groups = FALSE) {
 
   cellline_name <- gDRutils::get_env_identifiers("cellline_name")
   clid <- gDRutils::get_env_identifiers("cellline")
@@ -129,6 +135,7 @@ plot_dose_response_sa <- function(dt_metrics,
   checkmate::assert_flag(plot_averaged_flag)
   checkmate::assert_flag(plot_fit_flag)
   checkmate::assert_string(fit_source, null.ok = TRUE)
+  checkmate::assert_flag(keep_all_groups)
 
   # check input data
   if (group_var == cellline_name) {
@@ -241,13 +248,26 @@ plot_dose_response_sa <- function(dt_metrics,
     max_val <- max(c(dt_avg$x, dt_fit$x, 0, 1), na.rm = TRUE) + 0.05
     data_range <- c(min_val, max_val)
 
-    # prep color palette
+    # prep color palette; with keep_all_groups the legend has every requested group
+    if (keep_all_groups && length(group_names_requested)) {
+      legend_groups <- group_names_requested
+    } else {
+      legend_groups <- group_names
+    }
     color_values <- .resolve_group_colors(group_names_requested = group_names_requested,
-                                          group_names = group_names,
+                                          group_names = legend_groups,
                                           colors_vec = colors_vec)
     # levels
-    if (!is.null(dt_avg)) dt_avg$group_var <- factor(dt_avg[[group_var]], levels = group_names)
-    if (!is.null(dt_fit)) dt_fit$group_var <- factor(dt_fit[[group_var]], levels = group_names)
+    if (!is.null(dt_avg)) dt_avg$group_var <- factor(dt_avg[[group_var]], levels = legend_groups)
+    if (!is.null(dt_fit)) dt_fit$group_var <- factor(dt_fit[[group_var]], levels = legend_groups)
+    # a legend key is drawn for a group without data only when the layer asks for it
+    if (keep_all_groups) {
+      show_legend <- TRUE
+      scale_limits <- legend_groups
+    } else {
+      show_legend <- NA
+      scale_limits <- NULL
+    }
 
     # final plot
     plt <-
@@ -255,18 +275,20 @@ plot_dose_response_sa <- function(dt_metrics,
       ggplot2::geom_hline(yintercept = c(-1, 0, 1), color = hline_color) +
       ggplot2::geom_hline(yintercept = 0.5, color = hline_color, linetype = "dashed") +
       ggplot2::scale_color_manual(values = color_values,
-                                  name = ifelse(group_var == cellline_name, "Cell Line", "Drug")) +
+                                  name = ifelse(group_var == cellline_name, "Cell Line", "Drug"),
+                                  limits = scale_limits,
+                                  drop = !keep_all_groups) +
       ggplot2::coord_cartesian(xlim = conc_range, ylim = data_range) +
       ggplot2::scale_x_continuous(breaks = -5:2, labels = c("1e-5", "1e-4", 10 ^ (-3:2))) +
       ggplot2::scale_y_continuous(breaks = seq(-1, 1, by = 0.25))
 
 
     if (plot_averaged_flag && !is.null(dt_avg)) {
-      plt <- plt + ggplot2::geom_point(data = dt_avg, na.rm = TRUE)
+      plt <- plt + ggplot2::geom_point(data = dt_avg, na.rm = TRUE, show.legend = show_legend)
     }
 
     if (plot_fit_flag && !is.null(dt_fit)) {
-      plt <- plt + ggplot2::geom_line(data = dt_fit, na.rm = TRUE)
+      plt <- plt + ggplot2::geom_line(data = dt_fit, na.rm = TRUE, show.legend = show_legend)
     }
 
     # define legend

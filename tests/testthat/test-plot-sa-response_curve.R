@@ -727,3 +727,24 @@ test_that("plot_dose_response_sa works as expected", {
     expect_is(plt_7, "gg")
     expect_true(grepl(cl_name, plt_7[["labels"]][["title"]]))
   })
+
+test_that("plot_dose_response_sa keeps every requested group with keep_all_groups", {
+  mae <- gDRutils::get_synthetic_data("small")
+  se <- mae[[gDRutils::get_supported_experiments("sa")]]
+  dt_metrics <- gDRutils::convert_se_assay_to_dt(se, "Metrics")
+  dt_average <- gDRutils::convert_se_assay_to_dt(se, "Averaged")
+  cl <- unique(dt_metrics[["CellLineName"]])[1]
+  drug <- unique(dt_metrics[["DrugName"]])[1]
+  groups <- c("no_such_drug", drug)
+
+  plt <- plot_dose_response_sa(dt_metrics, dt_average, selection_name = cl, group_var = "DrugName",
+                               group_names = groups, normalization_type = "RV", keep_all_groups = TRUE)
+  sc <- ggplot2::ggplot_build(plt)$plot$scales$get_scales("colour")
+  expect_identical(sc$get_limits(), groups)
+
+  # by default the legend has only the groups with data
+  plt <- plot_dose_response_sa(dt_metrics, dt_average, selection_name = cl, group_var = "DrugName",
+                               group_names = groups, normalization_type = "RV")
+  sc <- ggplot2::ggplot_build(plt)$plot$scales$get_scales("colour")
+  expect_identical(as.character(sc$get_limits()), drug)
+})
