@@ -1,7 +1,11 @@
-## gDRplots 1.1.5 - 2026-12-08
+## gDRplots 1.1.6 - 2026-12-09
 * fix report helpers running drug and cell-line names as R code; drop `knitr::knit_expand()` from the chunk builders
 * use indices for chunk labels and plot references, and HTML entities for names in headers and paths in links
 * fix `out.width` of saved plots in `prep_plot_chunk()` (`100%` instead of `100%%`)
+
+## gDRplots 1.1.5 - 2026-12-07
+* add `plot_dose_response_combo_series()` to draw the curves of a co-dilution or co-treatment drug pair
+* add `keep_all_groups` to `plot_dose_response_sa()` to keep every requested group in the legend
 
 ## gDRplots 1.1.4 - 2026-12-03
 * add `series_col` to `pheatmap_with_anno_cd()` to key the rows by the dose ratio or the fixed concentration of a fit
