@@ -409,6 +409,9 @@ test_that("create_PRISM_plot_list_combo works as expected", {
                                                 assay_name = "scores")
   d_names <- "drug_011"
   d_names_2 <- "drug_021"
+  # drug 2 without effect along its own dilution: its xc50 values are infinite, so the association
+  # data of its series are empty
+  dt_metrics[DrugName == d_names & DrugName_2 == d_names_2 & dilution_drug == "drug_2", xc50 := Inf]
 
   meta_data_path <- system.file("testdata/Model.csv", package = "gDRplots")
   metadata_columns <- c("OncotreeLineage", "PatientRace")
@@ -439,14 +442,17 @@ test_that("create_PRISM_plot_list_combo works as expected", {
   }, FUN.VALUE = logical(1))))
 
   # scenario: check decoding of OmicsArmLevelCNA
-  res_1_decode <- create_PRISM_plot_list_combo(drug1_name_vec = d_names,
-                                               drug2_name_vec = d_names_2,
-                                               dt_metrics = dt_metrics,
-                                               dt_scores = dt_scores,
-                                               meta_data_path = meta_data_path,
-                                               feat_data_path = feat_data_path,
-                                               feature_sets = feature_sets,
-                                               with_decoding = TRUE)
+  # the series of the pair are infinite in some cell lines, so some correlations cannot be
+  # computed on the few cell lines left and WGCNA warns about it
+  plot_list_quietly <- function(...) purrr::quietly(create_PRISM_plot_list_combo)(...)$result
+  res_1_decode <- plot_list_quietly(drug1_name_vec = d_names,
+                                    drug2_name_vec = d_names_2,
+                                    dt_metrics = dt_metrics,
+                                    dt_scores = dt_scores,
+                                    meta_data_path = meta_data_path,
+                                    feat_data_path = feat_data_path,
+                                    feature_sets = feature_sets,
+                                    with_decoding = TRUE)
   expect_is(res_1_decode, "list")
   expect_length(res_1_decode, NROW(c("ls_plot", "ls_assoc_data")))
 
@@ -461,14 +467,14 @@ test_that("create_PRISM_plot_list_combo works as expected", {
     }, logical(1))))
 
   # scenario: only dt_metrics and not available feature
-  res_2 <- create_PRISM_plot_list_combo(drug1_name_vec = d_names,
-                                        drug2_name_vec = d_names_2,
-                                        dt_metrics = dt_metrics,
-                                        dt_scores = NULL,
-                                        normalization_type_vec = c("RV", "GR"),
-                                        meta_data_path = meta_data_path,
-                                        feat_data_path = feat_data_path,
-                                        feature_sets = c(feature_sets[2], "non_available_feature"))
+  res_2 <- plot_list_quietly(drug1_name_vec = d_names,
+                             drug2_name_vec = d_names_2,
+                             dt_metrics = dt_metrics,
+                             dt_scores = NULL,
+                             normalization_type_vec = c("RV", "GR"),
+                             meta_data_path = meta_data_path,
+                             feat_data_path = feat_data_path,
+                             feature_sets = c(feature_sets[2], "non_available_feature"))
   expect_is(res_2, "list")
   expect_length(res_2, NROW(c("ls_plot", "ls_assoc_data")))
   expect_equal(names(res_2), c("ls_plot", "ls_assoc_data"))
@@ -487,13 +493,13 @@ test_that("create_PRISM_plot_list_combo works as expected", {
   expect_is(res_2[["ls_plot"]][[1]][[1]][["RV"]][[2]], "ggplot")
   expect_null(res_2[["ls_assoc_data"]][[1]][[1]][["RV"]][[2]]) # empty plot
 
-  res_2_bis <- create_PRISM_plot_list_combo(drug1_name_vec = d_names,
-                                            drug2_name_vec = d_names_2,
-                                            dt_metrics = dt_metrics,
-                                            normalization_type_vec = c("RV", "GR"),
-                                            meta_data_path = meta_data_path,
-                                            feat_data_path = feat_data_path,
-                                            feature_sets = c(feature_sets[2], "non_available_feature"))
+  res_2_bis <- plot_list_quietly(drug1_name_vec = d_names,
+                                 drug2_name_vec = d_names_2,
+                                 dt_metrics = dt_metrics,
+                                 normalization_type_vec = c("RV", "GR"),
+                                 meta_data_path = meta_data_path,
+                                 feat_data_path = feat_data_path,
+                                 feature_sets = c(feature_sets[2], "non_available_feature"))
   expect_equivalent(names(unlist(res_2)), names(unlist(res_2_bis)))
 
   # scenario: all meta columns and features

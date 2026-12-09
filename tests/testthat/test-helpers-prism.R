@@ -272,6 +272,8 @@ test_that("prep_dt_response_metric_diff works as expected", {
                                                  assay_name = "Metrics")
   d_name <- "drug_004"
   d_name2 <- "drug_026"
+  # drug 2 without effect along its own dilution: its xc50 values are infinite
+  dt_metrics[get(drug_name) == d_name & get(drug_name_2) == d_name2 & dilution_drug == "drug_2", xc50 := Inf]
 
   subset <-
     dt_metrics[get(drug_name) == d_name & get(drug_name_2) == d_name2 &
@@ -353,7 +355,10 @@ test_that("prep_dt_response_metric_diff works as expected", {
     vapply(names(dt_response), function(nm) all(is.na(dt_response[[nm]])), logical(1))]
   expect_false(all(
     vapply(ls_col_inf, function(nm) all(is.na(dt_response_cap[[nm]])), logical(1))))
-  ls_col_equal <- names(dt_response)[!names(dt_response) %in% c(ls_col_inf, ls_col_na)]
+  # capping changes every column with an infinite value, also when only some cell lines have one
+  ls_col_equal <- names(dt_response)[
+    vapply(names(dt_response), function(nm) !is.numeric(dt_response[[nm]]) || all(is.finite(dt_response[[nm]])),
+           logical(1))]
   ls_col_equal <- ls_col_equal[!grepl("_drug_2", ls_col_equal)]
   expect_equal(dt_response_cap[, ls_col_equal, with = FALSE],
                dt_response[, ls_col_equal, with = FALSE])

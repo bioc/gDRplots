@@ -795,7 +795,7 @@ test_that("plot_boxplot_meta works as expected", {
     sort(ggplot2::ggplot_build(plt_1)$data[[3]]$y),
     sort(dt_response_1[!is.infinite(get(selected_metric_1))][[selected_metric_1]]))
   expect_equal(ggplot2::ggplot_build(plt_1)$data[[4]]$label,
-               c(colSums(res_1)[colSums(res_1) > 1], use.names = FALSE))
+               c(colSums(res_1)[colSums(res_1) > 0], use.names = FALSE))
 
   # scenario: Inf value
   plt_1_inf <-
@@ -809,11 +809,11 @@ test_that("plot_boxplot_meta works as expected", {
                                  by.x = "CellLineName", by.y = "CCLEName")[["CellLineName"]]
   res_1_inf <- obj_depmap_meta[["dt_depmap"]][CCLEName %in% common_cellline_1_inf, .SD, .SDcols = -id_col]
   expect_equal(sort(ggplot2::get_panel_scales(plt_1_inf)$x$range$range),
-               sort(names(res_1)[colSums(res_1) > 0]))
+               sort(names(res_1_inf)[colSums(res_1_inf) > 0]))
   expect_equal(sort(ggplot2::ggplot_build(plt_1_inf)$data[[3]]$y),
                sort(dt_response_1[[selected_metric_1]]))
   expect_equal(ggplot2::ggplot_build(plt_1_inf)$data[[4]]$label,
-               c(colSums(res_1_inf)[colSums(res_1_inf) > 1], use.names = FALSE))
+               c(colSums(res_1_inf)[colSums(res_1_inf) > 0], use.names = FALSE))
 
   # scenario: capped values
   plt_1_cap <-
@@ -825,11 +825,11 @@ test_that("plot_boxplot_meta works as expected", {
   expect_equal(plt_1_cap[["labels"]][["title"]], obj_depmap_meta[["selected_feat_meta_col"]])
   expect_length(plt_1_cap[["layers"]], 4)
   expect_equal(sort(ggplot2::get_panel_scales(plt_1_cap)$x$range$range),
-               sort(names(res_1)[colSums(res_1) > 0]))
+               sort(names(res_1_inf)[colSums(res_1_inf) > 0]))
   expect_equal(sort(ggplot2::ggplot_build(plt_1_cap)$data[[3]]$y),
                sort(dt_response_capped_1[[selected_metric_1]]))
   expect_equal(ggplot2::ggplot_build(plt_1_cap)$data[[4]]$label,
-               c(colSums(res_1_inf)[colSums(res_1_inf) > 1], use.names = FALSE))
+               c(colSums(res_1_inf)[colSums(res_1_inf) > 0], use.names = FALSE))
 
   # scenario: x-label with max 8 character
   obj_depmap_meta_lng <-

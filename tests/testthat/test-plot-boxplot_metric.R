@@ -289,6 +289,7 @@ test_that("plot_boxplot_metric_sa_by_grp works as expected", {
                                          selection_var = sel_var,
                                          selection_name = sel_name,
                                          group_var = grp_var,
+                                         metric = "x_mean", # finite in every group
                                          grouped_flag = TRUE,
                                          colors_vec = col_vec)
   expect_is(plt_3, "gg")
@@ -358,7 +359,9 @@ test_that("plot_boxplot_metric_sa_by_grp works as expected", {
   expect_equal(NROW(ggplot2::ggplot_build(plt_7)[["data"]][[2]]), 2)
   expect_equal(ggplot2::ggplot_build(plt_7)[["data"]][[2]]$fill, grp_col)
 
-  plt_8 <- plot_boxplot_metric_sa_by_grp(dt_metrics,
+  # a drug without effect: all its xc50 values are infinite
+  dt_metrics_inf <- data.table::copy(dt_metrics)[DrugName == "drug_021", xc50 := Inf]
+  plt_8 <- plot_boxplot_metric_sa_by_grp(dt_metrics_inf,
                                          selection_var = sel_var,
                                          selection_name = "drug_021",
                                          group_var = grp_var)
@@ -391,6 +394,7 @@ test_that("plot_boxplot_metric_sa_by_grp works as expected", {
                                           selection_var = sel_var,
                                           selection_name = sel_name,
                                           group_var = "tissue_grp3",
+                                          metric = "x_mean", # finite in every group
                                           grouped_flag = TRUE,
                                           group_names = mixed_group_names,
                                           colors_vec = mixed_colors)
