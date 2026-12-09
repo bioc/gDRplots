@@ -1,3 +1,7 @@
+## gDRplots 1.1.5 - 2026-12-07
+* add `plot_dose_response_combo_series()` to draw the curves of a co-dilution or co-treatment drug pair
+* add `keep_all_groups` to `plot_dose_response_sa()` to keep every requested group in the legend
+
 ## gDRplots 1.1.4 - 2026-12-03
 * add `series_col` to `pheatmap_with_anno_cd()` to key the rows by the dose ratio or the fixed concentration of a fit
 
