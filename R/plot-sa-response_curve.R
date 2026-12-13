@@ -27,6 +27,21 @@
 #'   plots of the same groups have the same legend and colours; it has an effect only when
 #'   \code{group_names} is given, and an empty plot (no data for \code{selection_name}) has no
 #'   legend either way
+#' @param conc_unit the unit of the concentrations, for the label of the concentration axis;
+#'   \code{NULL} (default) labels it with micromolar, as the plots always did. One string (for example
+#'   \code{"nM"}) is the unit of every drug. A character vector named by drug gives the unit of each
+#'   drug, the names being the drug identifiers (the G-numbers) or the drug names; a drug that is not
+#'   named is in micromolar, as \code{\link[gDRutils:get_drug_units]{gDRutils::get_drug_units}} reads a
+#'   drug without a recorded unit. A \code{data.table} with the columns \code{drug} and \code{unit}, as
+#'   \code{gDRutils::get_drug_units(se)} returns, is read the same way. The data are not converted: the
+#'   unit says what the concentrations in the data are. When the drugs on one axis have different
+#'   units, the axis lists all of them.
+#' @param experiment_type string with the name or the key of an experiment type (for example
+#'   \code{"single-agent"} or \code{"combination"}), to label the response axis with the label that the
+#'   type declares for \code{normalization_type}
+#'   (\code{\link[gDRutils:get_experiment_type]{gDRutils::get_experiment_type}}); \code{NULL} (default)
+#'   labels it with \code{normalization_type}, as the plots always did. The same label is used when the
+#'   type is not known or does not declare the normalization type.
 #'
 #' @return \code{ggplot} object containing plot of dose-response curves
 #'
@@ -45,6 +60,15 @@
 #'                       selection_name = selected_drug,
 #'                       group_var = group_var,
 #'                       group_names = celline_names)
+#'
+#' # the unit of the drug and the label of the normalization type, from the stored fields
+#' plot_dose_response_sa(dt_metrics = dt_metrics,
+#'                       dt_average = dt_average,
+#'                       selection_name = selected_drug,
+#'                       group_var = group_var,
+#'                       group_names = celline_names,
+#'                       conc_unit = c(G00002 = "nM"),
+#'                       experiment_type = "single-agent")
 #'
 #' plot_dose_response_sa(dt_metrics = dt_metrics,
 #'                       dt_average = NULL,
@@ -113,7 +137,9 @@ plot_dose_response_sa <- function(dt_metrics,
                                   plot_averaged_flag = TRUE,
                                   plot_fit_flag = TRUE,
                                   fit_source = "gDR",
-                                  keep_all_groups = FALSE) {
+                                  keep_all_groups = FALSE,
+                                  conc_unit = NULL,
+                                  experiment_type = NULL) {
 
   cellline_name <- gDRutils::get_env_identifiers("cellline_name")
   clid <- gDRutils::get_env_identifiers("cellline")
@@ -136,6 +162,8 @@ plot_dose_response_sa <- function(dt_metrics,
   checkmate::assert_flag(plot_fit_flag)
   checkmate::assert_string(fit_source, null.ok = TRUE)
   checkmate::assert_flag(keep_all_groups)
+  unit_map <- .as_unit_map(conc_unit)
+  checkmate::assert_string(experiment_type, null.ok = TRUE)
 
   # check input data
   if (group_var == cellline_name) {
@@ -210,6 +238,7 @@ plot_dose_response_sa <- function(dt_metrics,
       dt_avg[[conc]][dt_avg[[conc]] == 0] <- min_conc / zero_conc_scaling_factor
     }
     conc_range <- 0.5 * c(floor(2 * log10(min_conc) - 0.5), ceiling(2 * log10(max(max_conc)) + 0.3))
+    conc_ticks <- .conc_axis_ticks(conc_range)
 
     # prep fitted data
     sel_conc <- 10 ^ (seq(conc_range[1], conc_range[2], 0.05))
@@ -279,7 +308,7 @@ plot_dose_response_sa <- function(dt_metrics,
                                   limits = scale_limits,
                                   drop = !keep_all_groups) +
       ggplot2::coord_cartesian(xlim = conc_range, ylim = data_range) +
-      ggplot2::scale_x_continuous(breaks = -5:2, labels = c("1e-5", "1e-4", 10 ^ (-3:2))) +
+      ggplot2::scale_x_continuous(breaks = conc_ticks$breaks, labels = conc_ticks$labels) +
       ggplot2::scale_y_continuous(breaks = seq(-1, 1, by = 0.25))
 
 
@@ -296,9 +325,13 @@ plot_dose_response_sa <- function(dt_metrics,
       ggplot2::guides(color = ggplot2::guide_legend(position = "left"))
   }
 
+  # the drugs on the concentration axis: the selected drug, or the drugs of the groups
+  axis_drugs <- if (group_var == cellline_name) selection_name else group_names
+  axis_units <- .axis_units(unit_map, dt_metrics, axis_drugs, drug_name, gnumber)
+
   plt <- plt +
-    ggplot2::xlab(bquote(.(conc) ~ "[" ~ mu * M ~ "]")) +
-    ggplot2::ylab(normalization_type) +
+    ggplot2::xlab(.conc_axis_label(conc, axis_units)) +
+    ggplot2::ylab(.normalization_label(normalization_type, experiment_type)) +
     ggplot2::ggtitle(plt_title) +
     .theme_bw() +
     ggplot2::theme(axis.text.x = ggplot2::element_text(size = 8, angle = 45, vjust = 1, hjust = 1),
@@ -350,7 +383,9 @@ plot_dose_response_sa_by_CLs <- function(dt_metrics,
                                          colors_vec = NULL,
                                          plot_averaged_flag = TRUE,
                                          plot_fit_flag = TRUE,
-                                         fit_source = "gDR") {
+                                         fit_source = "gDR",
+                                         conc_unit = NULL,
+                                         experiment_type = NULL) {
 
   checkmate::assert_data_table(dt_metrics)
   checkmate::assert_data_table(dt_average)
@@ -361,6 +396,8 @@ plot_dose_response_sa_by_CLs <- function(dt_metrics,
   checkmate::assert_flag(plot_averaged_flag)
   checkmate::assert_flag(plot_fit_flag)
   checkmate::assert_string(fit_source, null.ok = TRUE)
+  unit_map <- .as_unit_map(conc_unit)
+  checkmate::assert_string(experiment_type, null.ok = TRUE)
 
   cellline_name <- gDRutils::get_env_identifiers("cellline_name")
   drug_name <- gDRutils::get_env_identifiers("drug_name")
@@ -401,6 +438,10 @@ plot_dose_response_sa_by_CLs <- function(dt_metrics,
                             plot_fit_flag = plot_fit_flag)
   }
 
+  # one drug on the concentration axis of each plot
+  plt_list <- .label_curve_plots(plt_list, as.list(names(plt_list)), dt_metrics, normalization_type,
+                                 unit_map, experiment_type)
+
   return(plt_list)
 }
 
@@ -438,7 +479,9 @@ plot_dose_response_sa_by_drugs <- function(dt_metrics,
                                            colors_vec = NULL,
                                            plot_averaged_flag = TRUE,
                                            plot_fit_flag = TRUE,
-                                           fit_source = "gDR") {
+                                           fit_source = "gDR",
+                                           conc_unit = NULL,
+                                           experiment_type = NULL) {
 
   checkmate::assert_data_table(dt_metrics)
   checkmate::assert_data_table(dt_average)
@@ -449,6 +492,8 @@ plot_dose_response_sa_by_drugs <- function(dt_metrics,
   checkmate::assert_flag(plot_averaged_flag)
   checkmate::assert_flag(plot_fit_flag)
   checkmate::assert_string(fit_source, null.ok = TRUE)
+  unit_map <- .as_unit_map(conc_unit)
+  checkmate::assert_string(experiment_type, null.ok = TRUE)
 
   cellline_name <- gDRutils::get_env_identifiers("cellline_name")
   drug_name <- gDRutils::get_env_identifiers("drug_name")
@@ -488,6 +533,13 @@ plot_dose_response_sa_by_drugs <- function(dt_metrics,
                             plot_fit_flag = plot_fit_flag)
   }
 
+  # the drugs of each plot on its concentration axis: the drugs that the cell line has
+  plt_drugs <- lapply(names(plt_list), function(cl_name) {
+    intersect(drug_name_vec, unique(dt_metrics[get(cellline_name) == cl_name][[drug_name]]))
+  })
+  plt_list <- .label_curve_plots(plt_list, plt_drugs, dt_metrics, normalization_type,
+                                 unit_map, experiment_type)
+
   return(plt_list)
 }
 
@@ -504,6 +556,7 @@ plot_dose_response_sa_by_drugs <- function(dt_metrics,
 #' @param normalization_type string with normalization_types to be selected
 #'                           one of: "GR" ("GRvalue") or "RV" ("RelativeViability")
 #' @param fit_source string source name for metrics
+#' @inheritParams plot_dose_response_sa
 #'
 #' @return \code{ggplot} object containing plot of dose-response curves (observed and fitted values)
 #'
@@ -528,7 +581,9 @@ plot_dose_response_sa_qc <- function(dt_metrics,
                                      cl_name,
                                      d_name,
                                      normalization_type = "GR",
-                                     fit_source = "gDR") {
+                                     fit_source = "gDR",
+                                     conc_unit = NULL,
+                                     experiment_type = NULL) {
 
   checkmate::assert_data_table(dt_metrics)
   checkmate::assert_data_table(dt_average)
@@ -536,6 +591,8 @@ plot_dose_response_sa_qc <- function(dt_metrics,
   checkmate::assert_string(d_name)
   checkmate::assert_choice(normalization_type, choices = c("GR", "RV"))
   checkmate::assert_string(fit_source, null.ok = TRUE)
+  unit_map <- .as_unit_map(conc_unit)
+  checkmate::assert_string(experiment_type, null.ok = TRUE)
 
   cellline_name <- gDRutils::get_env_identifiers("cellline_name")
   clid <- gDRutils::get_env_identifiers("cellline")
@@ -549,6 +606,10 @@ plot_dose_response_sa_qc <- function(dt_metrics,
   checkmate::assert_choice(d_name, choices = as.character(dt_average[[drug_name]]))
   hline_color <-
     .get_setting("HLINE_COLOR")
+
+  # the labels of the axes
+  x_label <- .conc_axis_label(conc, .axis_units(unit_map, dt_metrics, d_name, drug_name, gnumber))
+  y_label <- .normalization_label(normalization_type, experiment_type)
 
   # filter data for normalization_type and fit_source
   filter_expr <- substitute(normalization_type == norm_type & fit_source == fit_src,
@@ -618,8 +679,8 @@ plot_dose_response_sa_qc <- function(dt_metrics,
         linetype = "longdash") +
       ggplot2::scale_x_log10(oob = scales::squish_infinite) +
       ggplot2::scale_y_continuous(lim = c(ymin, ymax)) +
-      ggplot2::xlab(bquote(.(conc) ~ "[" ~ mu * M ~ "]")) +
-      ggplot2::ylab(normalization_type) +
+      ggplot2::xlab(x_label) +
+      ggplot2::ylab(y_label) +
       ggplot2::ggtitle(plt_title) +
       ggplot2::labs(color = legend_title) +
       .theme_bw() +
@@ -635,8 +696,8 @@ plot_dose_response_sa_qc <- function(dt_metrics,
   } else {
     plt <-
       ggplot2::ggplot() +
-      ggplot2::labs(x = bquote(.(conc) ~ "[" ~ mu * M ~ "]"),
-                    y = normalization_type,
+      ggplot2::labs(x = x_label,
+                    y = y_label,
                     title = cl_name) +
       .theme_bw() +
       ggplot2::theme(aspect.ratio = 1)
@@ -679,7 +740,9 @@ plot_dose_response_sa_qc_panel <- function(dt_metrics,
                                            cl_name,
                                            d_names = NULL,
                                            normalization_type = "GR",
-                                           fit_source = "gDR") {
+                                           fit_source = "gDR",
+                                           conc_unit = NULL,
+                                           experiment_type = NULL) {
 
   checkmate::assert_data_table(dt_metrics)
   checkmate::assert_data_table(dt_average)
@@ -687,6 +750,8 @@ plot_dose_response_sa_qc_panel <- function(dt_metrics,
   checkmate::assert_character(d_names, null.ok = TRUE)
   checkmate::assert_choice(normalization_type, choices = c("GR", "RV"))
   checkmate::assert_string(fit_source, null.ok = TRUE)
+  unit_map <- .as_unit_map(conc_unit)
+  checkmate::assert_string(experiment_type, null.ok = TRUE)
 
   cellline_name <- gDRutils::get_env_identifiers("cellline_name")
   clid <- gDRutils::get_env_identifiers("cellline")
@@ -711,6 +776,10 @@ plot_dose_response_sa_qc_panel <- function(dt_metrics,
   } else if (!all(d_names %in% available_drugs)) {
     d_names <- d_names[d_names %in% available_drugs]
   }
+
+  # the labels of the axes: the facets share the concentration axis
+  x_label <- .conc_axis_label(conc, .axis_units(unit_map, dt_metrics, d_names, drug_name, gnumber))
+  y_label <- .normalization_label(normalization_type, experiment_type)
 
   # filter data for min required data
   dt_metrics <-
@@ -784,8 +853,8 @@ plot_dose_response_sa_qc_panel <- function(dt_metrics,
       shape = 20) +
     ggplot2::scale_x_log10(oob = scales::squish_infinite) +
     ggplot2::scale_y_continuous(lim = c(ymin, ymax)) +
-    ggplot2::xlab(bquote(.(conc) ~ "[" ~ mu * M ~ "]")) +
-    ggplot2::ylab(normalization_type) +
+    ggplot2::xlab(x_label) +
+    ggplot2::ylab(y_label) +
     ggplot2::ggtitle(panel_title) +
     ggplot2::labs(color = "") +
     .theme_bw() +

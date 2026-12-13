@@ -16,7 +16,9 @@ plot_dose_response_combo_series(
   normalization_type = "GR",
   colors_vec = NULL,
   fit_source = "gDR",
-  ncol = 3L
+  ncol = 3L,
+  conc_unit = NULL,
+  experiment_type = NULL
 )
 }
 \arguments{
@@ -58,6 +60,19 @@ and the co-treatment curves the palette of the co-treatment curves of
 \item{fit_source}{string source name for metrics}
 
 \item{ncol}{integer number of columns of panels}
+
+\item{conc_unit}{the unit of the concentrations, as for \code{\link{plot_dose_response_combo}}.
+The legend title of a co-treatment has the unit of the fixed drug. The label of the
+concentration axis has the unit of the diluted drug of a co-treatment, and the units of both
+drugs of a co-dilution (the pair is plotted along the sum of both concentrations, which makes
+sense for drugs in the same unit); where the units differ, the label lists them.}
+
+\item{experiment_type}{string with the name or the key of an experiment type (for example
+\code{"single-agent"} or \code{"combination"}), to label the response axis with the label that the
+type declares for \code{normalization_type}
+(\code{\link[gDRutils:get_experiment_type]{gDRutils::get_experiment_type}}); \code{NULL} (default)
+labels it with \code{normalization_type}, as the plots always did. The same label is used when the
+type is not known or does not declare the normalization type.}
 }
 \value{
 \code{patchwork} object with one panel per cell line

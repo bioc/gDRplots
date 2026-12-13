@@ -355,3 +355,109 @@ test_that(".get_combo_curves_colors works as expected", {
   expect_error(.get_combo_curves_colors(c("0.001", "0.01", "1")),
                "Assertion on 'ls_conc_2' failed: Must be of type 'factor'")
 })
+
+# the labels of the concentration axes and of the response axis
+combo_label_data <- function() {
+  se <- gDRutils::get_synthetic_data("combo_matrix")[[gDRutils::get_supported_experiments("combo")]]
+  gDRutils::convert_se_assay_to_dt(se, "Averaged")
+}
+combo_label_unit <- function(name, unit) bquote(.(name) ~ "[" ~ .(unit) ~ "]")
+combo_micromolar <- function(name) bquote(.(name) ~ "[" ~ mu * M ~ "]")
+combo_drug_id <- function(dt, name, col = "DrugName", id = "Gnumber") unique(dt[[id]][dt[[col]] == name])
+
+test_that("plot_dose_response_combo labels each axis with the unit of its own drug", {
+  dt_average <- combo_label_data()
+  cl_name <- "cellline_BC"
+  drugs <- c("drug_011", "drug_021")
+  units <- stats::setNames(c("nM", "pM"),
+                           c(combo_drug_id(dt_average, drugs[1]),
+                             combo_drug_id(dt_average, drugs[2], "DrugName_2", "Gnumber_2")))
+  unit_of <- stats::setNames(units, drugs)
+
+  # the drug with more dose levels is on the x-axis; with one dose level less for drug 1, drug 2 is
+  pair_rows <- dt_average[DrugName == drugs[1] & DrugName_2 == drugs[2] & CellLineName == cl_name]
+  top_dose <- max(pair_rows[["Concentration"]])
+  dt_fewer <- dt_average[!(DrugName == drugs[1] & DrugName_2 == drugs[2] & CellLineName == cl_name &
+                             Concentration == top_dose)]
+  for (case in list(list(dt = dt_average, x_drug = drugs[1], color_drug = drugs[2]),
+                    list(dt = dt_fewer, x_drug = drugs[2], color_drug = drugs[1]))) {
+    plt_default <- plot_dose_response_combo(case$dt, drugs[1], drugs[2], cl_name)
+    expect_identical(plt_default[["labels"]][["x"]], combo_micromolar(case$x_drug))
+    expect_identical(plt_default[["labels"]][["colour"]], combo_micromolar(case$color_drug))
+    expect_identical(plt_default[["labels"]][["y"]], "GR")
+
+    # the unit goes with the drug, not with the argument
+    plt <- plot_dose_response_combo(case$dt, drugs[1], drugs[2], cl_name, conc_unit = units)
+    expect_identical(plt[["labels"]][["x"]], combo_label_unit(case$x_drug, unit_of[[case$x_drug]]))
+    expect_identical(plt[["labels"]][["colour"]], combo_label_unit(case$color_drug, unit_of[[case$color_drug]]))
+  }
+
+  # the unit of a drug that is not named is micromolar; one unit is the unit of both drugs
+  plt <- plot_dose_response_combo(dt_average, drugs[1], drugs[2], cl_name, conc_unit = units[1])
+  expect_identical(plt[["labels"]][["x"]], combo_label_unit(drugs[1], "nM"))
+  expect_identical(plt[["labels"]][["colour"]], combo_micromolar(drugs[2]))
+  plt <- plot_dose_response_combo(dt_average, drugs[1], drugs[2], cl_name, conc_unit = "nM")
+  expect_identical(plt[["labels"]][["x"]], combo_label_unit(drugs[1], "nM"))
+  expect_identical(plt[["labels"]][["colour"]], combo_label_unit(drugs[2], "nM"))
+
+  # the table of the units that is stored with the data
+  stored <- data.table::data.table(drug = names(units), unit = unname(units))
+  plt <- plot_dose_response_combo(dt_average, drugs[1], drugs[2], cl_name, conc_unit = stored)
+  expect_identical(plt[["labels"]][["x"]], combo_label_unit(drugs[1], "nM"))
+
+  # the curves are the same
+  expect_identical(ggplot2::ggplot_build(plot_dose_response_combo(dt_average, drugs[1], drugs[2], cl_name,
+                                                                  conc_unit = units))$data,
+                   ggplot2::ggplot_build(plot_dose_response_combo(dt_average, drugs[1], drugs[2], cl_name))$data)
+
+  # the label of the response
+  expect_identical(plot_dose_response_combo(dt_average, drugs[1], drugs[2], cl_name, experiment_type = "combo",
+                                            normalization_type = "RV")[["labels"]][["y"]],
+                   "Relative Viability")
+  expect_identical(plot_dose_response_combo(dt_average, drugs[1], drugs[2], cl_name,
+                                            experiment_type = "no-such-type")[["labels"]][["y"]],
+                   "GR")
+  expect_error(plot_dose_response_combo(dt_average, drugs[1], drugs[2], cl_name, conc_unit = "furlong"),
+               "unknown concentration unit")
+  expect_warning(plot_dose_response_combo(dt_average, drugs[1], drugs[2], cl_name, conc_unit = units), NA)
+})
+
+test_that("plot_dose_response_combo_panel labels the shared axis and the legend with the units", {
+  dt_average <- combo_label_data()
+  cl_name <- "cellline_IB"
+  d_names <- c("drug_001", "drug_002")
+  panel_rows <- dt_average[CellLineName == cl_name & DrugName %in% d_names]
+  ids_x <- unique(panel_rows[["Gnumber"]])
+  ids_co <- unique(panel_rows[["Gnumber_2"]])
+  micro_x <- bquote(~ "Concentration [" ~ mu * M ~ "]")
+  micro_color <- bquote(~ "Co-treatment [" ~ mu * M ~ "]")
+  unit_x <- function(unit) bquote(~ "Concentration [" ~ .(unit) ~ "]")
+  unit_color <- function(unit) bquote(~ "Co-treatment [" ~ .(unit) ~ "]")
+
+  plt <- plot_dose_response_combo_panel(dt_average, cl_name, d_names)
+  expect_identical(plt[["labels"]][["x"]], micro_x)
+  expect_identical(plt[["labels"]][["colour"]], micro_color)
+  expect_identical(plt[["labels"]][["y"]], "GR")
+
+  # one unit for every drug, and the label of the response from the experiment type
+  plt <- plot_dose_response_combo_panel(dt_average, cl_name, d_names, conc_unit = "nM", experiment_type = "combo")
+  expect_identical(plt[["labels"]][["x"]], unit_x("nM"))
+  expect_identical(plt[["labels"]][["colour"]], unit_color("nM"))
+  expect_identical(plt[["labels"]][["y"]], "GR value")
+
+  # the drugs on the x-axes are in nM, the co-treatment drugs in pM
+  units <- stats::setNames(c(rep("nM", length(ids_x)), rep("pM", length(ids_co))), c(ids_x, ids_co))
+  plt <- plot_dose_response_combo_panel(dt_average, cl_name, d_names, conc_unit = units)
+  expect_identical(plt[["labels"]][["x"]], unit_x("nM"))
+  expect_identical(plt[["labels"]][["colour"]], unit_color("pM"))
+
+  # drugs with different units on the shared axis are all listed
+  mixed <- stats::setNames(c("nM", "uM"), ids_x)
+  plt <- plot_dose_response_combo_panel(dt_average, cl_name, d_names, conc_unit = mixed)
+  expect_identical(plt[["labels"]][["x"]], unit_x(paste0("nM, ", "\U00B5M")))
+  expect_identical(plt[["labels"]][["colour"]], micro_color)
+
+  expect_error(plot_dose_response_combo_panel(dt_average, cl_name, d_names, conc_unit = "furlong"),
+               "unknown concentration unit")
+  expect_error(plot_dose_response_combo_panel(dt_average, cl_name, d_names, experiment_type = 1), "experiment_type")
+})

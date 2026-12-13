@@ -129,3 +129,77 @@ test_that("plot_dose_response_combo_series draws a co-dilution pair", {
                                                layout = "matrix"),
                "layout")
 })
+
+test_that("plot_dose_response_combo_series labels the axis and the legend with the units of the drugs", {
+  dt <- combo_tables("combo_2dose_nonoise")
+  cls <- unique(dt$metrics[["CellLineName"]])
+  id_1 <- unique(dt$metrics[["Gnumber"]][dt$metrics[["DrugName"]] == "drug_002"])
+  id_2 <- unique(dt$metrics[["Gnumber_2"]][dt$metrics[["DrugName_2"]] == "drug_026"])
+  units <- stats::setNames(c("nM", "pM"), c(id_1, id_2))
+  micromolar <- function(name) bquote(.(name) ~ "[" ~ mu * M ~ "]")
+  unit_label <- function(name, unit) bquote(.(name) ~ "[" ~ .(unit) ~ "]")
+  call_plot <- function(metrics = dt$metrics, average = dt$average, d1 = "drug_002", d2 = "drug_026", ...) {
+    plot_dose_response_combo_series(metrics, average, d1, d2, cls,
+                                    layout = "cotreatment", normalization_type = "RV", ...)
+  }
+  legend_title <- function(plt) plt[[1]]$guides$guides$colour$params$title
+
+  # by default as before
+  plt <- call_plot()
+  expect_identical(plt[[1]][["labels"]][["x"]], micromolar("Concentration"))
+  expect_identical(plt[[1]][["labels"]][["y"]], "RV")
+  expect_identical(legend_title(plt), micromolar("drug_026"))
+
+  # the diluted drug (drug 1) is on the axis, the fixed drug (drug 2) is in the legend title
+  plt <- call_plot(conc_unit = units)
+  expect_true(all(vapply(seq_along(cls), function(i) {
+    identical(plt[[i]][["labels"]][["x"]], unit_label("Concentration", "nM"))
+  }, logical(1))))
+  expect_identical(legend_title(plt), unit_label("drug_026", "pM"))
+
+  # drug 1 at fixed concentrations: the tables with the drugs swapped between the slots
+  swap_met <- data.table::copy(dt$metrics)
+  swap_met[, c("DrugName", "DrugName_2", "Gnumber", "Gnumber_2") := list(DrugName_2, DrugName, Gnumber_2, Gnumber)]
+  swap_met[, dilution_drug := unname(c(drug_1 = "drug_2", drug_2 = "drug_1", codilution = "codilution")[dilution_drug])]
+  swap_avg <- data.table::copy(dt$average)
+  swap_avg[, c("DrugName", "DrugName_2", "Gnumber", "Gnumber_2", "Concentration", "Concentration_2") :=
+             list(DrugName_2, DrugName, Gnumber_2, Gnumber, Concentration_2, Concentration)]
+  plt <- call_plot(swap_met, swap_avg, "drug_026", "drug_002", conc_unit = units, fixed_drug = "drug_1")
+  expect_identical(plt[[1]][["labels"]][["x"]], unit_label("Concentration", "nM"))
+  expect_identical(legend_title(plt), unit_label("drug_026", "pM"))
+  plt <- call_plot(swap_met, swap_avg, "drug_026", "drug_002", fixed_drug = "drug_1")
+  expect_identical(plt[[1]][["labels"]][["x"]], micromolar("Concentration"))
+  expect_identical(legend_title(plt), micromolar("drug_026"))
+
+  # the label of the response
+  expect_identical(call_plot(experiment_type = "combination")[[1]][["labels"]][["y"]], "Relative Viability")
+  expect_identical(call_plot(experiment_type = "no-such-type")[[1]][["labels"]][["y"]], "RV")
+  expect_error(call_plot(conc_unit = "furlong"), "unknown concentration unit")
+})
+
+test_that("the co-dilution series has the units of both drugs on its axis", {
+  dt <- combo_tables("combo_matrix_small")
+  cls <- unique(dt$metrics[["CellLineName"]])
+  id_1 <- unique(dt$metrics[["Gnumber"]][dt$metrics[["DrugName"]] == "drug_004"])
+  id_2 <- unique(dt$metrics[["Gnumber_2"]][dt$metrics[["DrugName_2"]] == "drug_021"])
+  call_plot <- function(...) {
+    plot_dose_response_combo_series(dt$metrics, dt$average, "drug_004", "drug_021", cls,
+                                    layout = "codilution", ratio = 1, normalization_type = "RV", ...)
+  }
+  unit_label <- function(unit) bquote(.("Concentration") ~ "[" ~ .(unit) ~ "]")
+
+  expect_identical(call_plot()[[1]][["labels"]][["x"]], bquote(.("Concentration") ~ "[" ~ mu * M ~ "]"))
+  expect_identical(call_plot(conc_unit = stats::setNames(c("nM", "nM"), c(id_1, id_2)))[[1]][["labels"]][["x"]],
+                   unit_label("nM"))
+  expect_identical(call_plot(conc_unit = stats::setNames(c("nM", "pM"), c(id_1, id_2)))[[1]][["labels"]][["x"]],
+                   unit_label("nM, pM"))
+})
+
+test_that(".get_cotreatment_series puts the unit of the fixed drug in the legend title", {
+  dt <- combo_tables("combo_2dose_nonoise")
+  pair_tables <- .get_pair_tables(dt$metrics, dt$average, "drug_002", "drug_026", id_cols)
+  series <- .get_cotreatment_series(pair_tables, "drug_002", "drug_026", "drug_2", id_cols)
+  expect_identical(series$legend_title, bquote(.("drug_026") ~ "[" ~ mu * M ~ "]"))
+  series <- .get_cotreatment_series(pair_tables, "drug_002", "drug_026", "drug_2", id_cols, fixed_unit = "nM")
+  expect_identical(series$legend_title, bquote(.("drug_026") ~ "[" ~ .("nM") ~ "]"))
+})

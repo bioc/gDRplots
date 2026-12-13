@@ -1267,3 +1267,132 @@ test_that(".get_combo_panel_type works as expected", {
   expect_error(.get_combo_panel_type(list(c(0, 0.01, 0.1, 1), c("0", "0.01", "0.1", "1"))),
                "Must be a list with numeric vectors.")
 })
+
+# the labels of the two concentration axes
+heatmap_label_data <- function() {
+  se <- gDRutils::get_synthetic_data("combo_matrix")[[gDRutils::get_supported_experiments("combo")]]
+  list(excess = gDRutils::convert_se_assay_to_dt(se, "excess"),
+       iso = gDRutils::convert_se_assay_to_dt(se, "isobolograms"))
+}
+heatmap_units <- function(dt, drug1_name, drug2_name, unit_1, unit_2) {
+  stats::setNames(c(unit_1, unit_2),
+                  c(unique(dt[["Gnumber"]][dt[["DrugName"]] == drug1_name]),
+                    unique(dt[["Gnumber_2"]][dt[["DrugName_2"]] == drug2_name])))
+}
+
+test_that("heatmap_combo_metrics labels each axis with the unit of its own drug", {
+  dt <- heatmap_label_data()
+  cl_name <- "cellline_FD"
+  drug1_name <- "drug_011"
+  drug2_name <- "drug_026"
+  units <- heatmap_units(dt$excess, drug1_name, drug2_name, "nM", "mg/mL")
+
+  # by default, micromolar, as before
+  plt <- heatmap_combo_metrics(dt$excess, dt$iso, drug1_name, drug2_name, cl_name)
+  expect_identical(plt[["labels"]][["y"]], "drug_011 [\U00B5M]")
+  expect_identical(plt[["labels"]][["x"]], "drug_026 [\U00B5M]")
+
+  # drug 1 is on the y-axis and drug 2 on the x-axis, and the other way round with swap_axes
+  plt <- heatmap_combo_metrics(dt$excess, dt$iso, drug1_name, drug2_name, cl_name, conc_unit = units)
+  expect_identical(plt[["labels"]][["y"]], "drug_011 [nM]")
+  expect_identical(plt[["labels"]][["x"]], "drug_026 [mg/mL]")
+  plt <- heatmap_combo_metrics(dt$excess, dt$iso, drug1_name, drug2_name, cl_name, conc_unit = units,
+                               swap_axes = TRUE)
+  expect_identical(plt[["labels"]][["y"]], "drug_026 [mg/mL]")
+  expect_identical(plt[["labels"]][["x"]], "drug_011 [nM]")
+
+  # one unit for both drugs, a drug that is not named, the table of the stored units
+  plt <- heatmap_combo_metrics(dt$excess, dt$iso, drug1_name, drug2_name, cl_name, conc_unit = "pM")
+  expect_identical(c(plt[["labels"]][["y"]], plt[["labels"]][["x"]]), c("drug_011 [pM]", "drug_026 [pM]"))
+  plt <- heatmap_combo_metrics(dt$excess, dt$iso, drug1_name, drug2_name, cl_name, conc_unit = units[1])
+  expect_identical(c(plt[["labels"]][["y"]], plt[["labels"]][["x"]]), c("drug_011 [nM]", "drug_026 [\U00B5M]"))
+  plt <- heatmap_combo_metrics(dt$excess, dt$iso, drug1_name, drug2_name, cl_name,
+                               conc_unit = data.table::data.table(drug = names(units), unit = units))
+  expect_identical(c(plt[["labels"]][["y"]], plt[["labels"]][["x"]]), c("drug_011 [nM]", "drug_026 [mg/mL]"))
+
+  # the heatmap is the same
+  expect_identical(
+    ggplot2::ggplot_build(heatmap_combo_metrics(dt$excess, dt$iso, drug1_name, drug2_name, cl_name,
+                                                conc_unit = units))$data,
+    ggplot2::ggplot_build(heatmap_combo_metrics(dt$excess, dt$iso, drug1_name, drug2_name, cl_name))$data)
+
+  expect_error(heatmap_combo_metrics(dt$excess, dt$iso, drug1_name, drug2_name, cl_name, conc_unit = "furlong"),
+               "unknown concentration unit")
+  expect_warning(heatmap_combo_metrics(dt$excess, dt$iso, drug1_name, drug2_name, cl_name, conc_unit = units), NA)
+})
+
+test_that("heatmap_combo_metrics_panel labels the heatmaps with the units of the drugs", {
+  dt <- heatmap_label_data()
+  cl_name <- "cellline_FD"
+  drug1_name <- "drug_011"
+  drug2_name <- "drug_026"
+  units <- heatmap_units(dt$excess, drug1_name, drug2_name, "nM", "mg/mL")
+
+  plts <- heatmap_combo_metrics_panel(dt$excess, dt$iso, drug1_name, drug2_name, cl_name, as_list = TRUE)
+  expect_true(all(vapply(plts[names(plts) != "iso_compare"], function(plt) {
+    identical(plt[["labels"]][["y"]], "drug_011 [\U00B5M]") && identical(plt[["labels"]][["x"]], "drug_026 [\U00B5M]")
+  }, logical(1))))
+
+  plts <- heatmap_combo_metrics_panel(dt$excess, dt$iso, drug1_name, drug2_name, cl_name, as_list = TRUE,
+                                      conc_unit = units)
+  heatmaps <- plts[names(plts) != "iso_compare"]
+  expect_gt(length(heatmaps), 0)
+  expect_true(all(vapply(heatmaps, function(plt) {
+    identical(plt[["labels"]][["y"]], "drug_011 [nM]") && identical(plt[["labels"]][["x"]], "drug_026 [mg/mL]")
+  }, logical(1))))
+  plts <- heatmap_combo_metrics_panel(dt$excess, dt$iso, drug1_name, drug2_name, cl_name, as_list = TRUE,
+                                      conc_unit = units, swap_axes = TRUE)
+  expect_true(all(vapply(plts[names(plts) != "iso_compare"], function(plt) {
+    identical(plt[["labels"]][["y"]], "drug_026 [mg/mL]") && identical(plt[["labels"]][["x"]], "drug_011 [nM]")
+  }, logical(1))))
+
+  # the panel as a whole takes the argument too
+  expect_is(heatmap_combo_metrics_panel(dt$excess, dt$iso, drug1_name, drug2_name, cl_name, conc_unit = units),
+            "patchwork")
+})
+
+test_that("the isobologram heatmaps label the axes with the units of the drugs", {
+  dt <- heatmap_label_data()
+  cl_names <- c("cellline_AA", "cellline_EA", "cellline_IB")
+  drug1_name <- "drug_001"
+  drug2_name <- "drug_026"
+  units <- heatmap_units(dt$excess, drug1_name, drug2_name, "nM", "ug/mL")
+  y_lab <- "drug_001 [nM]"
+  x_lab <- "drug_026 [\U00B5g/mL]"
+
+  plt <- heatmap_combo_with_isoref(dt$excess, dt$iso, drug1_name, drug2_name, cl_names[1])
+  expect_identical(c(plt[["labels"]][["y"]], plt[["labels"]][["x"]]), c("drug_001 [\U00B5M]", "drug_026 [\U00B5M]"))
+  plt <- heatmap_combo_with_isoref(dt$excess, dt$iso, drug1_name, drug2_name, cl_names[1], conc_unit = units)
+  expect_identical(c(plt[["labels"]][["y"]], plt[["labels"]][["x"]]), c(y_lab, x_lab))
+  plt <- heatmap_combo_with_isoref(dt$excess, dt$iso, drug1_name, drug2_name, cl_names[1], conc_unit = units,
+                                   swap_axes = TRUE)
+  expect_identical(c(plt[["labels"]][["y"]], plt[["labels"]][["x"]]), c(x_lab, y_lab))
+
+  # the panel with common axes, and the panel of independent plots (the concentrations of two cell lines differ)
+  common <- heatmap_combo_with_isoref_panel_common(dt$excess, dt$iso, drug1_name, drug2_name, cl_names,
+                                                   conc_unit = units)
+  expect_identical(c(common[["labels"]][["y"]], common[["labels"]][["x"]]), c(y_lab, x_lab))
+  common_default <- heatmap_combo_with_isoref_panel_common(dt$excess, dt$iso, drug1_name, drug2_name, cl_names)
+  expect_identical(c(common_default[["labels"]][["y"]], common_default[["labels"]][["x"]]),
+                   c("drug_001 [\U00B5M]", "drug_026 [\U00B5M]"))
+
+  dt_excess_2 <- data.table::copy(dt$excess)
+  dt_excess_2[CellLineName %in% cl_names[1:2], Concentration := Concentration / 10]
+  independent <- heatmap_combo_with_isoref_panel_independent(dt_excess_2, dt$iso, drug1_name, drug2_name, cl_names,
+                                                             conc_unit = units)
+  expect_true(all(vapply(seq_along(cl_names), function(i) {
+    identical(independent[[i]][["labels"]][["y"]], y_lab) && identical(independent[[i]][["labels"]][["x"]], x_lab)
+  }, logical(1))))
+
+  # the panel function passes the argument to the one it chooses
+  panel_common <- heatmap_combo_with_isoref_panel(dt$excess, dt$iso, drug1_name, drug2_name, cl_names,
+                                                  conc_unit = units)
+  expect_identical(c(panel_common[["labels"]][["y"]], panel_common[["labels"]][["x"]]), c(y_lab, x_lab))
+  panel_independent <- heatmap_combo_with_isoref_panel(dt_excess_2, dt$iso, drug1_name, drug2_name, cl_names,
+                                                       conc_unit = units)
+  expect_identical(panel_independent[[1]][["labels"]][["y"]], y_lab)
+  expect_identical(panel_independent[[1]][["labels"]][["x"]], x_lab)
+
+  expect_error(heatmap_combo_with_isoref(dt$excess, dt$iso, drug1_name, drug2_name, cl_names[1],
+                                         conc_unit = "furlong"), "unknown concentration unit")
+})

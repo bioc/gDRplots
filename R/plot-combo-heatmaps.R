@@ -29,6 +29,14 @@
 #'   or \code{"excess"} for the palette and symmetric limits of a difference; only \code{"smooth"} caps values at 1.1;
 #'   \code{NULL} (default) picks the scale for "smooth", "hsa_excess" and "bliss_excess"
 #'   and is an error for any other \code{metric}
+#' @param conc_unit the unit of the concentrations, for the labels of the two axes; \code{NULL}
+#'   (default) labels both with micromolar, as the plots always did. One string (for example
+#'   \code{"nM"}) is the unit of both drugs. A character vector named by drug gives the unit of each
+#'   drug, the names being the drug identifiers (the G-numbers) or the drug names; a drug that is not
+#'   named is in micromolar. A \code{data.table} with the columns \code{drug} and \code{unit}, as
+#'   \code{gDRutils::get_drug_units(se)} returns, is read the same way. The two drugs can have
+#'   different units: each axis has the unit of its own drug, also with \code{swap_axes}. The data
+#'   are not converted.
 #'
 #' @return \code{ggplot} object containing heatmap with the values for the selected combo metric
 #'    for selected drugs and cell line with selected isoline (when chosen)
@@ -101,7 +109,8 @@ heatmap_combo_metrics <- function(
     no_breaks = 50,
     swap_axes = FALSE,
     show_values = FALSE,
-    scale_type = NULL) {
+    scale_type = NULL,
+    conc_unit = NULL) {
 
   cellline_name <- gDRutils::get_env_identifiers("cellline_name")
   clid <- gDRutils::get_env_identifiers("cellline")
@@ -138,6 +147,7 @@ heatmap_combo_metrics <- function(
   checkmate::assert_int(no_breaks, lower = 2)
   checkmate::assert_flag(swap_axes)
   checkmate::assert_flag(show_values)
+  unit_map <- .as_unit_map(conc_unit)
 
   # data filtering and processing
   filter_expr <- substitute(normalization_type == norm_type, list(norm_type = normalization_type))
@@ -212,8 +222,8 @@ heatmap_combo_metrics <- function(
     drug1_name
   }
 
-  x_axis_lab <- sprintf("%s [\U00B5M]", x_axis_drug)
-  y_axis_lab <- sprintf("%s [\U00B5M]", y_axis_drug)
+  x_axis_lab <- .drug_axis_text(x_axis_drug, unit_map, dt_excess)
+  y_axis_lab <- .drug_axis_text(y_axis_drug, unit_map, dt_excess)
 
   if (!NROW(dt_) > 1) { # co-dilution input data is like: (conc = 0, conc_2 = 0, metric = 1)
     plt <-
@@ -414,7 +424,8 @@ heatmap_combo_metrics_panel <- function(
     as_list = FALSE,
     one_row_panel = FALSE,
     swap_axes = FALSE,
-    show_values = FALSE) {
+    show_values = FALSE,
+    conc_unit = NULL) {
 
   cellline_name <- gDRutils::get_env_identifiers("cellline_name")
   clid <- gDRutils::get_env_identifiers("cellline")
@@ -444,6 +455,7 @@ heatmap_combo_metrics_panel <- function(
   checkmate::assert_flag(one_row_panel)
   checkmate::assert_flag(swap_axes)
   checkmate::assert_flag(show_values)
+  unit_map <- .as_unit_map(conc_unit)
   hline_color <-
     .get_setting("HLINE_COLOR")
 
@@ -523,8 +535,8 @@ heatmap_combo_metrics_panel <- function(
       drug1_name
     }
 
-    x_axis_lab <- sprintf("%s [\U00B5M]", x_axis_drug)
-    y_axis_lab <- sprintf("%s [\U00B5M]", y_axis_drug)
+    x_axis_lab <- .drug_axis_text(x_axis_drug, unit_map, dt_excess)
+    y_axis_lab <- .drug_axis_text(y_axis_drug, unit_map, dt_excess)
 
     if (!NROW(dt_) > 1 || # co-dilution input data is like: (conc = 0, conc_2 = 0, mx_name = 1)
         all(is.na(dt_[get(conc) != 0 & get(conc_2) != 0][[mx_name]]))) { # lack of smooth & excess data
@@ -954,6 +966,7 @@ plot_combination_index <- function(
 #'     the default is the dark red-orange palette
 #' @param no_breaks numeric number of breaks on scale
 #' @param swap_axes logical flag whether to swap the axes with drugs of the heatmap
+#' @inheritParams heatmap_combo_metrics
 #'
 #' @return \code{ggplot} object containing heatmap for fitted values and reference data
 #'    for isobolograms for selected drug and co-drug and selected cell line
@@ -1027,7 +1040,8 @@ heatmap_combo_with_isoref <- function(
     colors_vec = NULL,
     colors_vec_iso = NULL,
     no_breaks = 50,
-    swap_axes = FALSE) {
+    swap_axes = FALSE,
+    conc_unit = NULL) {
 
   cellline_name <- gDRutils::get_env_identifiers("cellline_name")
   clid <- gDRutils::get_env_identifiers("cellline")
@@ -1052,6 +1066,7 @@ heatmap_combo_with_isoref <- function(
   checkmate::assert_character(iso_levels, null.ok = TRUE)
   checkmate::assert_int(no_breaks, lower = 2)
   checkmate::assert_flag(swap_axes)
+  unit_map <- .as_unit_map(conc_unit)
 
   # filter data for normalization type
   filter_expr <- substitute(normalization_type == norm_type, list(norm_type = normalization_type))
@@ -1095,8 +1110,8 @@ heatmap_combo_with_isoref <- function(
     drug1_name
   }
 
-  x_axis_lab <- sprintf("%s [\U00B5M]", x_axis_drug)
-  y_axis_lab <- sprintf("%s [\U00B5M]", y_axis_drug)
+  x_axis_lab <- .drug_axis_text(x_axis_drug, unit_map, dt_excess)
+  y_axis_lab <- .drug_axis_text(y_axis_drug, unit_map, dt_excess)
 
   if (!NROW(dt_) > 1) { # co-dilution input data is like: (conc = 0, conc_2 = 0, metric = 1)
     plt <-
@@ -1304,7 +1319,8 @@ heatmap_combo_with_isoref_panel <- function(
     iso_levels = "0.5",
     colors_vec = NULL,
     no_breaks = 50,
-    swap_axes = FALSE) {
+    swap_axes = FALSE,
+    conc_unit = NULL) {
 
   cellline_name <- gDRutils::get_env_identifiers("cellline_name")
   drug_name <- gDRutils::get_env_identifiers("drug_name")
@@ -1331,6 +1347,7 @@ heatmap_combo_with_isoref_panel <- function(
   checkmate::assert_character(colors_vec, null.ok = TRUE)
   checkmate::assert_int(no_breaks, lower = 2)
   checkmate::assert_flag(swap_axes)
+  unit_map <- .as_unit_map(conc_unit)
 
   available_cls <- unique(dt_excess[[cellline_name]])
   if (is.null(cl_names) || all(!cl_names %in% available_cls)) {
@@ -1368,7 +1385,8 @@ heatmap_combo_with_isoref_panel <- function(
       iso_levels = iso_levels,
       colors_vec = colors_vec,
       no_breaks = no_breaks,
-      swap_axes = swap_axes)
+      swap_axes = swap_axes,
+      conc_unit = unit_map)
   } else {
     heatmap_combo_with_isoref_panel_common(
       dt_excess = dt_excess,
@@ -1381,7 +1399,8 @@ heatmap_combo_with_isoref_panel <- function(
       iso_levels = iso_levels,
       colors_vec = colors_vec,
       no_breaks = no_breaks,
-      swap_axes = swap_axes)
+      swap_axes = swap_axes,
+      conc_unit = unit_map)
   }
 
   # final
@@ -1466,7 +1485,8 @@ heatmap_combo_with_isoref_panel_common <- function(
     iso_levels = "0.5",
     colors_vec = NULL,
     no_breaks = 50,
-    swap_axes = FALSE) {
+    swap_axes = FALSE,
+    conc_unit = NULL) {
 
   cellline_name <- gDRutils::get_env_identifiers("cellline_name")
   drug_name <- gDRutils::get_env_identifiers("drug_name")
@@ -1493,6 +1513,7 @@ heatmap_combo_with_isoref_panel_common <- function(
   checkmate::assert_character(colors_vec, null.ok = TRUE)
   checkmate::assert_int(no_breaks, lower = 2)
   checkmate::assert_flag(swap_axes)
+  unit_map <- .as_unit_map(conc_unit)
 
   available_cls <- unique(dt_excess[[cellline_name]])
   if (is.null(cl_names) || all(!cl_names %in% available_cls)) {
@@ -1617,8 +1638,8 @@ heatmap_combo_with_isoref_panel_common <- function(
     drug1_name
   }
 
-  x_axis_lab <- sprintf("%s [\U00B5M]", x_axis_drug)
-  y_axis_lab <- sprintf("%s [\U00B5M]", y_axis_drug)
+  x_axis_lab <- .drug_axis_text(x_axis_drug, unit_map, dt_excess)
+  y_axis_lab <- .drug_axis_text(y_axis_drug, unit_map, dt_excess)
 
   plt <-
     ggplot2::ggplot(dt_tile,
@@ -1779,7 +1800,8 @@ heatmap_combo_with_isoref_panel_independent <- function(
     iso_levels = "0.5",
     colors_vec = NULL,
     no_breaks = 50,
-    swap_axes = FALSE) {
+    swap_axes = FALSE,
+    conc_unit = NULL) {
 
   cellline_name <- gDRutils::get_env_identifiers("cellline_name")
   drug_name <- gDRutils::get_env_identifiers("drug_name")
@@ -1806,6 +1828,7 @@ heatmap_combo_with_isoref_panel_independent <- function(
   checkmate::assert_character(colors_vec, null.ok = TRUE)
   checkmate::assert_int(no_breaks, lower = 2)
   checkmate::assert_flag(swap_axes)
+  unit_map <- .as_unit_map(conc_unit)
 
   available_cls <- unique(dt_excess[[cellline_name]])
   if (is.null(cl_names) || all(!cl_names %in% available_cls)) {
@@ -1855,7 +1878,8 @@ heatmap_combo_with_isoref_panel_independent <- function(
       colors_vec = colors_vec,
       colors_vec_iso = colors_vec_iso,
       no_breaks = no_breaks,
-      swap_axes = swap_axes)
+      swap_axes = swap_axes,
+      conc_unit = unit_map)
   })
   names(plt_list) <- cl_names_with_data
 

@@ -748,3 +748,203 @@ test_that("plot_dose_response_sa keeps every requested group with keep_all_group
   sc <- ggplot2::ggplot_build(plt)$plot$scales$get_scales("colour")
   expect_identical(as.character(sc$get_limits()), drug)
 })
+
+# the labels of the concentration axis and of the response axis
+sa_label_tables <- function() {
+  se <- gDRutils::get_synthetic_data("small")[[gDRutils::get_supported_experiments("sa")]]
+  list(metrics = gDRutils::convert_se_assay_to_dt(se, "Metrics"),
+       average = gDRutils::convert_se_assay_to_dt(se, "Averaged"))
+}
+sa_label_micromolar <- bquote(.("Concentration") ~ "[" ~ mu * M ~ "]")
+sa_label_unit <- function(unit) bquote(.("Concentration") ~ "[" ~ .(unit) ~ "]")
+sa_drug_id <- function(dt, drug) unique(dt[["Gnumber"]][dt[["DrugName"]] == drug])
+
+test_that("plot_dose_response_sa labels the concentration axis with the unit of the drug", {
+  dt <- sa_label_tables()
+  drug <- unique(dt$metrics[["DrugName"]])[2]
+  drug_2 <- unique(dt$metrics[["DrugName"]])[3]
+  id <- sa_drug_id(dt$metrics, drug)
+  call_plot <- function(...) {
+    plot_dose_response_sa(dt$metrics, dt$average, selection_name = drug, group_var = "CellLineName", ...)
+  }
+
+  # by default, as before
+  expect_identical(call_plot()[["labels"]][["x"]], sa_label_micromolar)
+  expect_identical(call_plot()[["labels"]][["y"]], "GR")
+  expect_identical(call_plot(conc_unit = "uM")[["labels"]][["x"]], sa_label_micromolar)
+
+  # one unit, a unit per drug by identifier or name, the table of the stored units
+  expect_identical(call_plot(conc_unit = "nM")[["labels"]][["x"]], sa_label_unit("nM"))
+  expect_identical(call_plot(conc_unit = stats::setNames("nM", id))[["labels"]][["x"]], sa_label_unit("nM"))
+  expect_identical(call_plot(conc_unit = stats::setNames("pM", drug))[["labels"]][["x"]], sa_label_unit("pM"))
+  expect_identical(call_plot(conc_unit = stats::setNames("mg/mL", id))[["labels"]][["x"]], sa_label_unit("mg/mL"))
+  expect_identical(call_plot(conc_unit = stats::setNames("ug/mL", id))[["labels"]][["x"]],
+                   sa_label_unit("\U00B5g/mL"))
+  stored <- data.table::data.table(drug = c(id, sa_drug_id(dt$metrics, drug_2)), unit = c("nM", "uM"))
+  expect_identical(call_plot(conc_unit = stored)[["labels"]][["x"]], sa_label_unit("nM"))
+
+  # the unit of another drug is not the unit of this one
+  expect_identical(call_plot(conc_unit = stats::setNames("nM", sa_drug_id(dt$metrics, drug_2)))[["labels"]][["x"]],
+                   sa_label_micromolar)
+
+  # the plot has the same curves and points
+  expect_identical(ggplot2::ggplot_build(call_plot(conc_unit = "nM"))$data, ggplot2::ggplot_build(call_plot())$data)
+
+  # an unknown unit is refused
+  expect_error(call_plot(conc_unit = "furlong"), "unknown concentration unit")
+  expect_error(call_plot(experiment_type = 1), "experiment_type")
+  # the plot function does not warn about assumed units
+  expect_warning(call_plot(conc_unit = stored), NA)
+})
+
+test_that("plot_dose_response_sa has ticks for all the concentrations, in any unit", {
+  dt <- sa_label_tables()
+  drug <- unique(dt$metrics[["DrugName"]])[2]
+  x_scale <- function(plt) plt$scales$get_scales("x")
+  call_plot <- function(dt_average, ...) {
+    plot_dose_response_sa(dt$metrics, dt_average, selection_name = drug, group_var = "CellLineName", ...)
+  }
+
+  # the concentrations of the synthetic data are in the usual window: the ticks are the ones of the axis
+  plt <- call_plot(dt$average)
+  expect_equal(x_scale(plt)$breaks, -5:2)
+  expect_identical(x_scale(plt)$labels, c("1e-5", "1e-4", as.character(10 ^ (-3:2))))
+
+  # the same concentrations in nanomolar reach 10000
+  dt_nano <- data.table::copy(dt$average)
+  dt_nano[, Concentration := Concentration * 1000]
+  plt <- call_plot(dt_nano, conc_unit = "nM")
+  expect_equal(max(dt_nano$Concentration), 10000)
+  expect_equal(x_scale(plt)$breaks, -5:4)
+  expect_identical(utils::tail(x_scale(plt)$labels, 2), c("1000", "10000"))
+})
+
+test_that("plot_dose_response_sa lists the units of the drugs that share the concentration axis", {
+  dt <- sa_label_tables()
+  drugs <- unique(dt$metrics[["DrugName"]])[2:3]
+  cl <- unique(dt$metrics[["CellLineName"]])[1]
+  call_plot <- function(conc_unit) {
+    plot_dose_response_sa(dt$metrics, dt$average, selection_name = cl, group_var = "DrugName",
+                          group_names = drugs, conc_unit = conc_unit)
+  }
+  ids <- vapply(drugs, function(d) sa_drug_id(dt$metrics, d), character(1))
+
+  expect_identical(call_plot(NULL)[["labels"]][["x"]], sa_label_micromolar)
+  expect_identical(call_plot(stats::setNames(c("nM", "nM"), ids))[["labels"]][["x"]], sa_label_unit("nM"))
+  expect_identical(call_plot(stats::setNames(c("nM", "uM"), ids))[["labels"]][["x"]],
+                   sa_label_unit(paste0("nM, ", "\U00B5M")))
+  # a drug that is not named is in micromolar
+  expect_identical(call_plot(stats::setNames("nM", ids[1]))[["labels"]][["x"]],
+                   sa_label_unit(paste0("nM, ", "\U00B5M")))
+})
+
+test_that("plot_dose_response_sa labels the response axis with the label of the experiment type", {
+  dt <- sa_label_tables()
+  drug <- unique(dt$metrics[["DrugName"]])[2]
+  call_plot <- function(...) {
+    plot_dose_response_sa(dt$metrics, dt$average, selection_name = drug, group_var = "CellLineName", ...)
+  }
+
+  expect_identical(call_plot()[["labels"]][["y"]], "GR")
+  expect_identical(call_plot(normalization_type = "RV")[["labels"]][["y"]], "RV")
+  expect_identical(call_plot(experiment_type = "single-agent")[["labels"]][["y"]], "GR value")
+  expect_identical(call_plot(experiment_type = "sa", normalization_type = "RV")[["labels"]][["y"]],
+                   "Relative Viability")
+  # a type that is not known has no label to give
+  expect_identical(call_plot(experiment_type = "no-such-type")[["labels"]][["y"]], "GR")
+  # the axes are not changed by the label
+  expect_identical(call_plot(experiment_type = "sa")[["labels"]][["x"]], sa_label_micromolar)
+})
+
+test_that("plot_dose_response_sa labels an empty plot too", {
+  dt <- sa_label_tables()
+  plt <- plot_dose_response_sa(dt$metrics, dt$average, selection_name = "no_such_drug",
+                               group_var = "CellLineName", conc_unit = "nM", experiment_type = "sa")
+  expect_identical(plt[["labels"]][["y"]], "GR value")
+  expect_identical(plt[["labels"]][["x"]], sa_label_unit("nM"))
+})
+
+test_that("the by-drug and by-cell-line wrappers label every plot with the unit of its drugs", {
+  dt <- sa_label_tables()
+  drugs <- unique(dt$metrics[["DrugName"]])[2:4]
+  cls <- unique(dt$metrics[["CellLineName"]])[1:3]
+  ids <- vapply(drugs, function(d) sa_drug_id(dt$metrics, d), character(1))
+  units <- stats::setNames(c("nM", "uM", "pM"), ids)
+
+  # without the arguments the plots are the ones of the plot function
+  by_cls <- plot_dose_response_sa_by_CLs(dt$metrics, dt$average, cellline_name_vec = cls, drug_name_vec = drugs)
+  by_drugs <- plot_dose_response_sa_by_drugs(dt$metrics, dt$average, cellline_name_vec = cls, drug_name_vec = drugs)
+  expect_true(all(vapply(c(by_cls, by_drugs), function(plt) identical(plt[["labels"]][["x"]], sa_label_micromolar),
+                         logical(1))))
+  expect_true(all(vapply(c(by_cls, by_drugs), function(plt) identical(plt[["labels"]][["y"]], "GR"), logical(1))))
+
+  # one drug on each axis
+  by_cls <- plot_dose_response_sa_by_CLs(dt$metrics, dt$average, cellline_name_vec = cls, drug_name_vec = drugs,
+                                         normalization_type = "RV", conc_unit = units, experiment_type = "sa")
+  expect_identical(names(by_cls), drugs)
+  expect_identical(by_cls[[drugs[1]]][["labels"]][["x"]], sa_label_unit("nM"))
+  expect_identical(by_cls[[drugs[2]]][["labels"]][["x"]], sa_label_micromolar)
+  expect_identical(by_cls[[drugs[3]]][["labels"]][["x"]], sa_label_unit("pM"))
+  expect_true(all(vapply(by_cls, function(plt) identical(plt[["labels"]][["y"]], "Relative Viability"), logical(1))))
+  # the title and the data of the plots are the ones of the plot function
+  expect_match(by_cls[[drugs[1]]][["labels"]][["title"]], drugs[1], fixed = TRUE)
+  by_cls_plain <- plot_dose_response_sa_by_CLs(dt$metrics, dt$average, cellline_name_vec = cls,
+                                               drug_name_vec = drugs, normalization_type = "RV")
+  expect_identical(ggplot2::ggplot_build(by_cls[[drugs[1]]])$data,
+                   ggplot2::ggplot_build(by_cls_plain[[drugs[1]]])$data)
+
+  # the drugs of each plot are on its axis
+  by_drugs <- plot_dose_response_sa_by_drugs(dt$metrics, dt$average, cellline_name_vec = cls, drug_name_vec = drugs,
+                                             conc_unit = units, experiment_type = "single-agent")
+  expect_identical(names(by_drugs), cls)
+  expect_true(all(vapply(by_drugs, function(plt) {
+    identical(plt[["labels"]][["x"]], sa_label_unit(paste0("nM, \U00B5M, pM")))
+  }, logical(1))))
+  expect_true(all(vapply(by_drugs, function(plt) identical(plt[["labels"]][["y"]], "GR value"), logical(1))))
+  by_drugs_nm <- plot_dose_response_sa_by_drugs(dt$metrics, dt$average, cellline_name_vec = cls,
+                                                drug_name_vec = drugs, conc_unit = "nM")
+  expect_true(all(vapply(by_drugs_nm, function(plt) identical(plt[["labels"]][["x"]], sa_label_unit("nM")),
+                         logical(1))))
+
+  expect_error(plot_dose_response_sa_by_CLs(dt$metrics, dt$average, conc_unit = "furlong"),
+               "unknown concentration unit")
+  expect_error(plot_dose_response_sa_by_drugs(dt$metrics, dt$average, conc_unit = "furlong"),
+               "unknown concentration unit")
+})
+
+test_that("the quality control curves are labelled with the unit of the drug and the experiment type", {
+  dt <- sa_label_tables()
+  cl <- unique(dt$metrics[["CellLineName"]])[1]
+  drugs <- unique(dt$metrics[["DrugName"]])[2:3]
+  ids <- vapply(drugs, function(d) sa_drug_id(dt$metrics, d), character(1))
+  units <- stats::setNames(c("nM", "pM"), ids)
+
+  plt <- plot_dose_response_sa_qc(dt$metrics, dt$average, cl_name = cl, d_name = drugs[1])
+  expect_identical(plt[["labels"]][["x"]], sa_label_micromolar)
+  expect_identical(plt[["labels"]][["y"]], "GR")
+  plt <- plot_dose_response_sa_qc(dt$metrics, dt$average, cl_name = cl, d_name = drugs[2], normalization_type = "RV",
+                                  conc_unit = units, experiment_type = "sa")
+  expect_identical(plt[["labels"]][["x"]], sa_label_unit("pM"))
+  expect_identical(plt[["labels"]][["y"]], "Relative Viability")
+
+  # the plot without data for the pair has the labels too
+  dt_met_lack <- dt$metrics[!(CellLineName == cl & DrugName == drugs[1])]
+  dt_avg_lack <- dt$average[!(CellLineName == cl & DrugName == drugs[1])]
+  plt <- plot_dose_response_sa_qc(dt_met_lack, dt_avg_lack, cl_name = cl, d_name = drugs[1], conc_unit = units,
+                                  experiment_type = "sa")
+  expect_length(plt[["layers"]], 0)
+  expect_identical(plt[["labels"]][["x"]], sa_label_unit("nM"))
+  expect_identical(plt[["labels"]][["y"]], "GR value")
+
+  # the facets of the panel share the axis, so it has the units of all of its drugs
+  panel <- plot_dose_response_sa_qc_panel(dt$metrics, dt$average, cl_name = cl, d_names = drugs)
+  expect_identical(panel[["labels"]][["x"]], sa_label_micromolar)
+  expect_identical(panel[["labels"]][["y"]], "GR")
+  panel <- plot_dose_response_sa_qc_panel(dt$metrics, dt$average, cl_name = cl, d_names = drugs,
+                                          conc_unit = units, experiment_type = "single-agent")
+  expect_identical(panel[["labels"]][["x"]], sa_label_unit("nM, pM"))
+  expect_identical(panel[["labels"]][["y"]], "GR value")
+  panel <- plot_dose_response_sa_qc_panel(dt$metrics, dt$average, cl_name = cl, d_names = drugs[2],
+                                          conc_unit = units)
+  expect_identical(panel[["labels"]][["x"]], sa_label_unit("pM"))
+})

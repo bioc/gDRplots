@@ -38,6 +38,12 @@
 #'    (the highest fixed concentration).
 #' @param fit_source string source name for metrics
 #' @param ncol integer number of columns of panels
+#' @inheritParams plot_dose_response_sa
+#' @param conc_unit the unit of the concentrations, as for \code{\link{plot_dose_response_combo}}.
+#'    The legend title of a co-treatment has the unit of the fixed drug. The label of the
+#'    concentration axis has the unit of the diluted drug of a co-treatment, and the units of both
+#'    drugs of a co-dilution (the pair is plotted along the sum of both concentrations, which makes
+#'    sense for drugs in the same unit); where the units differ, the label lists them.
 #'
 #' @return \code{patchwork} object with one panel per cell line
 #'
@@ -78,10 +84,14 @@ plot_dose_response_combo_series <- function(dt_metrics,
                                             normalization_type = "GR",
                                             colors_vec = NULL,
                                             fit_source = "gDR",
-                                            ncol = 3L) { # nolint undesirable_function_linter.
+                                            ncol = 3L,  # nolint undesirable_function_linter.
+                                            conc_unit = NULL,
+                                            experiment_type = NULL) {
 
   drug_name <- gDRutils::get_env_identifiers("drug_name")
+  gnumber <- gDRutils::get_env_identifiers("drug")
   drug_name_2 <- gDRutils::get_env_identifiers("drug_name2")
+  gnumber_2 <- gDRutils::get_env_identifiers("drug2")
   cellline_name <- gDRutils::get_env_identifiers("cellline_name")
   conc <- gDRutils::get_env_identifiers("concentration")
   conc_2 <- gDRutils::get_env_identifiers("concentration2")
@@ -99,6 +109,8 @@ plot_dose_response_combo_series <- function(dt_metrics,
   checkmate::assert_character(colors_vec, null.ok = TRUE)
   checkmate::assert_string(fit_source)
   checkmate::assert_int(ncol, lower = 1) # nolint undesirable_function_linter.
+  unit_map <- .as_unit_map(conc_unit)
+  checkmate::assert_string(experiment_type, null.ok = TRUE)
   metrics_cols <- c(drug_name, drug_name_2, cellline_name, "normalization_type", "fit_source",
                     "dilution_drug", "cotrt_value")
   if (layout == "codilution") {
@@ -113,6 +125,10 @@ plot_dose_response_combo_series <- function(dt_metrics,
   if (layout == "codilution" && !missing(fixed_drug)) {
     warning("'fixed_drug' is used only with layout = \"cotreatment\" and is ignored")
   }
+
+  # the unit of each drug of the pair
+  unit_1 <- .axis_units(unit_map, dt_metrics, drug1_name, c(drug_name, drug_name_2), c(gnumber, gnumber_2))
+  unit_2 <- .axis_units(unit_map, dt_metrics, drug2_name, c(drug_name, drug_name_2), c(gnumber, gnumber_2))
 
   pair_tables <- .get_pair_tables(dt_metrics = dt_metrics,
                                   dt_average = dt_average,
@@ -130,7 +146,8 @@ plot_dose_response_combo_series <- function(dt_metrics,
                                       drug1_name = drug1_name,
                                       drug2_name = drug2_name,
                                       fixed_drug = fixed_drug,
-                                      id_cols = id_cols)
+                                      id_cols = id_cols,
+                                      fixed_unit = if (fixed_drug == "drug_2") unit_2 else unit_1)
   }
   if (is.null(colors_vec)) {
     colors_vec <- series$colors
@@ -159,13 +176,28 @@ plot_dose_response_combo_series <- function(dt_metrics,
                           normalization_type = normalization_type,
                           colors_vec = colors_vec,
                           fit_source = fit_source,
-                          keep_all_groups = TRUE)
+                          keep_all_groups = TRUE,
+                          experiment_type = experiment_type)
   })
-  patchwork::wrap_plots(plots, ncol = ncol) + # nolint undesirable_function_linter.
+  out <- patchwork::wrap_plots(plots, ncol = ncol) + # nolint undesirable_function_linter.
     patchwork::plot_layout(guides = "collect") &
     # the guide title takes precedence over the scale name ("Drug") set by plot_dose_response_sa()
     ggplot2::guides(color = ggplot2::guide_legend(title = series$legend_title)) &
     ggplot2::theme(legend.position = "bottom")
+
+  # the curves are named by their label, so the concentration axis gets its unit here: the diluted
+  # drug of a co-treatment, both drugs of a co-dilution
+  if (!is.null(unit_map)) {
+    axis_units <- if (layout == "codilution") {
+      unique(c(unit_1, unit_2))
+    } else if (fixed_drug == "drug_2") {
+      unit_1
+    } else {
+      unit_2
+    }
+    out <- out & ggplot2::xlab(.conc_axis_label(conc, axis_units))
+  }
+  out
 }
 
 #' Get the fits and averaged values of one drug pair
@@ -293,6 +325,7 @@ plot_dose_response_combo_series <- function(dt_metrics,
 #'    \code{"drug_2"}
 #' @param id_cols named list with the identifier columns \code{drug_name}, \code{drug_name_2},
 #'    \code{conc} and \code{conc_2}
+#' @param fixed_unit string with the unit of the fixed drug, for the legend title
 #'
 #' @return list with
 #' \itemize{
@@ -310,7 +343,8 @@ plot_dose_response_combo_series <- function(dt_metrics,
                                     drug1_name,
                                     drug2_name,
                                     fixed_drug,
-                                    id_cols) {
+                                    id_cols,
+                                    fixed_unit = .DEFAULT_CONC_UNIT) {
   drug_name <- id_cols$drug_name
   conc <- id_cols$conc
   conc_2 <- id_cols$conc_2
@@ -351,5 +385,5 @@ plot_dose_response_combo_series <- function(dt_metrics,
        averaged = dt_avg_series,
        labels = dose_labels,
        colors = unname(dose_colors),
-       legend_title = bquote(.(fixed_name) ~ "[" ~ mu * M ~ "]"))
+       legend_title = .conc_axis_label(fixed_name, fixed_unit))
 }

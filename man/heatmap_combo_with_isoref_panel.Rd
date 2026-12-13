@@ -15,7 +15,8 @@ heatmap_combo_with_isoref_panel(
   iso_levels = "0.5",
   colors_vec = NULL,
   no_breaks = 50,
-  swap_axes = FALSE
+  swap_axes = FALSE,
+  conc_unit = NULL
 )
 }
 \arguments{
@@ -52,6 +53,15 @@ and for "hsa_excess" and "bliss_excess" - the blue-light grey-red color scale}
 \item{no_breaks}{numeric number of breaks on scale}
 
 \item{swap_axes}{logical flag whether to swap the axes with drugs of the heatmap}
+
+\item{conc_unit}{the unit of the concentrations, for the labels of the two axes; \code{NULL}
+(default) labels both with micromolar, as the plots always did. One string (for example
+\code{"nM"}) is the unit of both drugs. A character vector named by drug gives the unit of each
+drug, the names being the drug identifiers (the G-numbers) or the drug names; a drug that is not
+named is in micromolar. A \code{data.table} with the columns \code{drug} and \code{unit}, as
+\code{gDRutils::get_drug_units(se)} returns, is read the same way. The two drugs can have
+different units: each axis has the unit of its own drug, also with \code{swap_axes}. The data
+are not converted.}
 }
 \value{
 \code{ggplot} object containing panel with heatmaps for fitted values and reference data

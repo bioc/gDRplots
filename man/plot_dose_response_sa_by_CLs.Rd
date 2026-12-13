@@ -13,7 +13,9 @@ plot_dose_response_sa_by_CLs(
   colors_vec = NULL,
   plot_averaged_flag = TRUE,
   plot_fit_flag = TRUE,
-  fit_source = "gDR"
+  fit_source = "gDR",
+  conc_unit = NULL,
+  experiment_type = NULL
 )
 }
 \arguments{
@@ -42,6 +44,23 @@ missing, or extra entries fall back to the default palette
 \item{plot_fit_flag}{logical flag whether plot points with fitted values}
 
 \item{fit_source}{string source name for metrics}
+
+\item{conc_unit}{the unit of the concentrations, for the label of the concentration axis;
+\code{NULL} (default) labels it with micromolar, as the plots always did. One string (for example
+\code{"nM"}) is the unit of every drug. A character vector named by drug gives the unit of each
+drug, the names being the drug identifiers (the G-numbers) or the drug names; a drug that is not
+named is in micromolar, as \code{\link[gDRutils:get_drug_units]{gDRutils::get_drug_units}} reads a
+drug without a recorded unit. A \code{data.table} with the columns \code{drug} and \code{unit}, as
+\code{gDRutils::get_drug_units(se)} returns, is read the same way. The data are not converted: the
+unit says what the concentrations in the data are. When the drugs on one axis have different
+units, the axis lists all of them.}
+
+\item{experiment_type}{string with the name or the key of an experiment type (for example
+\code{"single-agent"} or \code{"combination"}), to label the response axis with the label that the
+type declares for \code{normalization_type}
+(\code{\link[gDRutils:get_experiment_type]{gDRutils::get_experiment_type}}); \code{NULL} (default)
+labels it with \code{normalization_type}, as the plots always did. The same label is used when the
+type is not known or does not declare the normalization type.}
 }
 \value{
 list of \code{ggplot objects} containing plots of dose-response curves

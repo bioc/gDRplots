@@ -11,7 +11,9 @@ plot_dose_response_combo(
   cl_name,
   normalization_type = "GR",
   colors_vec = NULL,
-  split_by_conc = FALSE
+  split_by_conc = FALSE,
+  conc_unit = NULL,
+  experiment_type = NULL
 )
 }
 \arguments{
@@ -34,6 +36,22 @@ and the last one - to the max of \code{Concentration_2}; the default is the oran
 
 \item{split_by_conc}{split_by_conc logical flag indicating whether curves
 for \code{Concentration_2} should be plotted on a single plot or separately}
+
+\item{conc_unit}{the unit of the concentrations, for the labels of the concentration axis and of the
+legend; \code{NULL} (default) labels them with micromolar, as the plots always did. One string
+(for example \code{"nM"}) is the unit of every drug. A character vector named by drug gives the
+unit of each drug, the names being the drug identifiers (the G-numbers) or the drug names; a drug
+that is not named is in micromolar. A \code{data.table} with the columns \code{drug} and
+\code{unit}, as \code{gDRutils::get_drug_units(se)} returns, is read the same way. The two drugs
+of a pair can have different units: each label has the unit of its own drug, also when the drug
+with more dose levels is moved to the x-axis. The data are not converted.}
+
+\item{experiment_type}{string with the name or the key of an experiment type (for example
+\code{"single-agent"} or \code{"combination"}), to label the response axis with the label that the
+type declares for \code{normalization_type}
+(\code{\link[gDRutils:get_experiment_type]{gDRutils::get_experiment_type}}); \code{NULL} (default)
+labels it with \code{normalization_type}, as the plots always did. The same label is used when the
+type is not known or does not declare the normalization type.}
 }
 \value{
 \code{ggplot} object containing plot with dose-response curves for combo data
@@ -67,6 +85,14 @@ plot_dose_response_combo(dt_average = dt_average,
                          cl_name = cl_name,
                          normalization_type = "RV",
                          colors_vec = c("lightblue", "darkblue"))
+
+# one unit for each drug, and the label of the normalization type from the experiment type
+plot_dose_response_combo(dt_average = dt_average,
+                         drug1_name = drug1_name,
+                         drug2_name = drug2_name,
+                         cl_name = cl_name,
+                         conc_unit = c(G00011 = "nM", G00021 = "uM"),
+                         experiment_type = "combination")
 
 }
 \keyword{combo_plots}

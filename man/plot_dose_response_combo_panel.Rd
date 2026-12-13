@@ -9,7 +9,9 @@ plot_dose_response_combo_panel(
   cl_name,
   d_names = NULL,
   normalization_type = "GR",
-  colors_vec = NULL
+  colors_vec = NULL,
+  conc_unit = NULL,
+  experiment_type = NULL
 )
 }
 \arguments{
@@ -28,6 +30,18 @@ one of: "GR" ("GRvalue") or "RV" ("RelativeViability")}
 \item{colors_vec}{character vector with colors for \code{Concentration_2} - name or hex value
 note that the first color will be assigned to the min value of \code{Concentration_2},
 and the last one - to the max of \code{Concentration_2}; the default is the orange-black palette}
+
+\item{conc_unit}{the unit of the concentrations, as for \code{plot_dose_response_combo}. The panels
+share the labels, so the label of the concentration axis has the units of the drugs on the x-axes
+of the panels and the legend title has the units of the co-treatment drugs; where the drugs
+differ in unit, the label lists all of them.}
+
+\item{experiment_type}{string with the name or the key of an experiment type (for example
+\code{"single-agent"} or \code{"combination"}), to label the response axis with the label that the
+type declares for \code{normalization_type}
+(\code{\link[gDRutils:get_experiment_type]{gDRutils::get_experiment_type}}); \code{NULL} (default)
+labels it with \code{normalization_type}, as the plots always did. The same label is used when the
+type is not known or does not declare the normalization type.}
 }
 \value{
 \code{ggplot} object containing panel with plot with dose-response curves

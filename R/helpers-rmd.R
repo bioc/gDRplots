@@ -182,6 +182,12 @@ prep_plot_chunk <- function(plt_list,
 #'   hierarchy, where last 4th level is plot and 3rd level is \code{normalization_type} described by
 #'   one of: "GR" ("GR Value") or "RV" ("Relative Viability")#'
 #' @inheritParams prep_plot_chunk
+#' @param experiment_type string with the name or the key of an experiment type (for example
+#'   \code{"single-agent"}); the headers of the third level then show the label that the type declares
+#'   for each \code{normalization_type}
+#'   (\code{\link[gDRutils:get_experiment_type]{gDRutils::get_experiment_type}}). \code{NULL} (default)
+#'   keeps the headers "Relative Viability" and "GR Value", and a header that the type does not
+#'   declare, or a type that is not known, shows the same text as without the type.
 #'
 #' @examples
 #' \donttest{
@@ -234,13 +240,15 @@ prep_nested_plot_chunk <- function(plt_list,
                                    chunk_name,
                                    link_list = NULL,
                                    dwn_list = NULL,
-                                   header_level = 2) {
+                                   header_level = 2,
+                                   experiment_type = NULL) {
   checkmate::assert_list(plt_list)
   checkmate::assert_named(plt_list)
   checkmate::assert_string(chunk_name)
   checkmate::assert_list(link_list, null.ok = TRUE)
   checkmate::assert_list(dwn_list, null.ok = TRUE)
   checkmate::assert_int(header_level, lower = 1)
+  checkmate::assert_string(experiment_type, null.ok = TRUE)
 
   lvl_1 <- strrep("#", header_level)
   lvl_2 <- strrep("#", header_level + 1)
@@ -278,9 +286,8 @@ prep_nested_plot_chunk <- function(plt_list,
             unlist(
               lapply(seq_along(plt_list[[i_1]][[i_2]]), function(i_norm) {
                 nm_norm <- names(plt_list[[i_1]][[i_2]])[i_norm]
-                norm_title <- switch(nm_norm,
-                                     "RV" = "Relative Viability",
-                                     "GR" = "GR Value")
+                # a registered label is data too, so it is escaped like the names
+                norm_title <- .escape_md_text(.normalization_title(nm_norm, experiment_type))
                 c(
                   sprintf("%s %s {.tabset .tabset-dropdown}\n\n", lvl_3, norm_title),
                   unlist(

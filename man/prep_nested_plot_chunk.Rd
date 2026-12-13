@@ -9,7 +9,8 @@ prep_nested_plot_chunk(
   chunk_name,
   link_list = NULL,
   dwn_list = NULL,
-  header_level = 2
+  header_level = 2,
+  experiment_type = NULL
 )
 }
 \arguments{
@@ -26,6 +27,13 @@ which when clicked, will be displayed in a new browser tab. It must have the sam
 which when clocked, will be downloaded. It must have the same structure as \code{plt_list}.}
 
 \item{header_level}{An integer specifying the markdown header level to use (e.g., 1 for `#`, 2 for `##`, etc.).}
+
+\item{experiment_type}{string with the name or the key of an experiment type (for example
+\code{"single-agent"}); the headers of the third level then show the label that the type declares
+for each \code{normalization_type}
+(\code{\link[gDRutils:get_experiment_type]{gDRutils::get_experiment_type}}). \code{NULL} (default)
+keeps the headers "Relative Viability" and "GR Value", and a header that the type does not
+declare, or a type that is not known, shows the same text as without the type.}
 }
 \value{
 list of character vectors - input for \code{knitr::knit}

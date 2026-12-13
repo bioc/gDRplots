@@ -19,7 +19,8 @@ heatmap_combo_metrics(
   no_breaks = 50,
   swap_axes = FALSE,
   show_values = FALSE,
-  scale_type = NULL
+  scale_type = NULL,
+  conc_unit = NULL
 )
 }
 \arguments{
@@ -66,6 +67,15 @@ Use NA to refer to the existing minimum or maximum}
 or \code{"excess"} for the palette and symmetric limits of a difference; only \code{"smooth"} caps values at 1.1;
 \code{NULL} (default) picks the scale for "smooth", "hsa_excess" and "bliss_excess"
 and is an error for any other \code{metric}}
+
+\item{conc_unit}{the unit of the concentrations, for the labels of the two axes; \code{NULL}
+(default) labels both with micromolar, as the plots always did. One string (for example
+\code{"nM"}) is the unit of both drugs. A character vector named by drug gives the unit of each
+drug, the names being the drug identifiers (the G-numbers) or the drug names; a drug that is not
+named is in micromolar. A \code{data.table} with the columns \code{drug} and \code{unit}, as
+\code{gDRutils::get_drug_units(se)} returns, is read the same way. The two drugs can have
+different units: each axis has the unit of its own drug, also with \code{swap_axes}. The data
+are not converted.}
 }
 \value{
 \code{ggplot} object containing heatmap with the values for the selected combo metric
