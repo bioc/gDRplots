@@ -4,7 +4,12 @@
 \alias{plot_fitting_acc}
 \title{Visualization for the quality control of the fitting for single-agent data}
 \usage{
-plot_fitting_acc(dt_assay, cl_name, normalization_type = "GR")
+plot_fitting_acc(
+  dt_assay,
+  cl_name,
+  normalization_type = "GR",
+  fit_source = "gDR"
+)
 }
 \arguments{
 \item{dt_assay}{data.table representing data from the \code{Metrics} assay,
@@ -15,6 +20,8 @@ and single-agent \code{SummarizedExperiment}}
 
 \item{normalization_type}{string with normalization_types to be selected
 one of: "GR" ("GRvalue") or "RV" ("RelativeViability")}
+
+\item{fit_source}{string source name for metrics; only the rows of this source are plotted}
 }
 \value{
 \code{ggplot} object containing panel with lollipop plots with r2 and rss values for each drug

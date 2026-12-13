@@ -171,3 +171,35 @@ test_that("analyze_cgs_conditions reports a condition without data", {
                "Must be element")
   expect_error(analyze_cgs_conditions(metrics_data, list(cell_line = "CellLineName_1"), cond2), "Names must")
 })
+
+test_that("analyze_cgs_conditions compares the fits of the requested source", {
+  cond1 <- list(cell_line = "CellLineName_1", cotrt_value = 1)
+  cond2 <- list(cell_line = "CellLineName_2", cotrt_value = 0)
+  second <- data.table::copy(metrics_data)
+  second[, `:=`(fit_source = "alt", x_mean = x_mean * 2)]
+  dt <- rbind(metrics_data, second)
+
+  # the default is the pipeline fit, whatever else the table holds
+  res_gdr <- analyze_cgs_conditions(dt, cond1, cond2)
+  res_one_source <- analyze_cgs_conditions(metrics_data, cond1, cond2)
+  expect_equal(res_gdr[[1]]$metrics_diff, res_one_source[[1]]$metrics_diff)
+  expect_equal(res_gdr[[1]]$moa_list, res_one_source[[1]]$moa_list)
+
+  res_alt <- analyze_cgs_conditions(dt, cond1, cond2, fit_source = "alt")
+  d <- res_alt[[1]]$metrics_diff
+  rv <- second[normalization_type == "RV" & DrugName == d$DrugName[1]]
+  expected <- mean(rv[CellLineName == "CellLineName_1" & cotrt_value == 1, x_mean]) -
+    mean(rv[CellLineName == "CellLineName_2" & cotrt_value == 0, x_mean])
+  expect_equal(d$x_mean[1], expected)
+  expect_equal(d$x_mean, res_gdr[[1]]$metrics_diff$x_mean * 2)
+
+  # a table without a fit_source column is used as it is
+  no_source <- data.table::copy(metrics_data)[, fit_source := NULL]
+  expect_equal(analyze_cgs_conditions(no_source, cond1, cond2)[[1]]$metrics_diff,
+               res_gdr[[1]]$metrics_diff)
+
+  expect_no_such_fit_source(analyze_cgs_conditions(dt, cond1, cond2, fit_source = "no_such_source"),
+                            c("gDR", "alt"))
+  expect_error(analyze_cgs_conditions(dt, cond1, cond2, fit_source = 1),
+               "Assertion on 'fit_source' failed: Must be of type 'string'")
+})

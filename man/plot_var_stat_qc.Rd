@@ -9,7 +9,8 @@ plot_var_stat_qc(
   cl_name,
   metric = "r2",
   normalization_type = "GR",
-  with_table = FALSE
+  with_table = FALSE,
+  fit_source = "gDR"
 )
 }
 \arguments{
@@ -25,6 +26,8 @@ and single-agent \code{SummarizedExperiment}}
 one of: "GR" ("GRvalue") or "RV" ("RelativeViability")}
 
 \item{with_table}{logical whether table with metric values should be shown next to the plot}
+
+\item{fit_source}{string source name for metrics; only the rows of this source are plotted}
 }
 \value{
 \code{ggplot} object containing lollipop plot with stat value for each drug

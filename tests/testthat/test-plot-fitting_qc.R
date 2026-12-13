@@ -196,3 +196,44 @@ test_that(".table_to_ggplot works as expected", {
   expect_error(gDRplots:::.table_to_ggplot("not a dt"),
                "Assertion on 'dt' failed")
 })
+
+test_that("plot_var_stat_qc and plot_fitting_acc plot the rows of one fit source", {
+  mae <- gDRutils::get_synthetic_data("small")
+  se <- mae[[gDRutils::get_supported_experiments("sa")]]
+  dt_gdr <- gDRutils::convert_se_assay_to_dt(se, "Metrics")
+  dt_metrics <- add_second_fit_source(dt_gdr)
+  cl_name <- dt_gdr[["CellLineName"]][1]
+  n_drugs <- NROW(unique(dt_gdr[CellLineName == cl_name & normalization_type == "RV", DrugName]))
+
+  # the default is the pipeline fit: a table with a second source gives the plot of the table without it
+  stat_gdr <- plot_var_stat_qc(dt_metrics, cl_name, normalization_type = "RV")
+  expect_equal(NROW(stat_gdr$data), n_drugs)
+  expect_identical(unique(stat_gdr$data$fit_source), "gDR")
+  expect_equal(get_layer_data(stat_gdr),
+               get_layer_data(plot_var_stat_qc(dt_gdr, cl_name, normalization_type = "RV")))
+  # the data of the plot of plot_fitting_acc() holds the cells of its table, one row per drug and column
+  acc_gdr <- plot_fitting_acc(dt_metrics, cl_name, normalization_type = "RV")
+  expect_equal(NROW(acc_gdr$data), (n_drugs + 1) * 3)
+  expect_equal(acc_gdr$data, plot_fitting_acc(dt_gdr, cl_name, normalization_type = "RV")$data)
+
+  # the other source has its own statistics
+  stat_alt <- plot_var_stat_qc(dt_metrics, cl_name, normalization_type = "RV", fit_source = "alt")
+  expect_equal(NROW(stat_alt$data), n_drugs)
+  expect_identical(unique(stat_alt$data$fit_source), "alt")
+  expect_equal(stat_alt$data$r2, stat_gdr$data$r2 / 2)
+  dt_alt <- data.table::copy(dt_metrics[fit_source == "alt"])[, fit_source := "gDR"]
+  acc_alt <- plot_fitting_acc(dt_metrics, cl_name, normalization_type = "RV", fit_source = "alt")
+  expect_equal(acc_alt$data, plot_fitting_acc(dt_alt, cl_name, normalization_type = "RV")$data)
+  expect_false(isTRUE(all.equal(acc_alt$data, acc_gdr$data)))
+
+  expect_no_such_fit_source(
+    plot_var_stat_qc(dt_metrics, cl_name, normalization_type = "RV", fit_source = "no_such_source"),
+    c("gDR", "alt"))
+  expect_no_such_fit_source(
+    plot_fitting_acc(dt_metrics, cl_name, normalization_type = "RV", fit_source = "no_such_source"),
+    c("gDR", "alt"))
+  expect_error(plot_var_stat_qc(dt_metrics, cl_name, fit_source = 1),
+               "Assertion on 'fit_source' failed: Must be of type 'string'")
+  expect_error(plot_fitting_acc(dt_metrics, cl_name, fit_source = NULL),
+               "Assertion on 'fit_source' failed: Must be of type 'string'")
+})
