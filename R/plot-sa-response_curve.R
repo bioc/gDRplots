@@ -380,8 +380,8 @@ plot_dose_response_sa_by_CLs <- function(dt_metrics,
   }
 
   filter_expr <- substitute(
-    normalization_type == norm_type & fit_source == "gDR",
-    list(norm_type = normalization_type)
+    normalization_type == norm_type & fit_source == fit_src,
+    list(norm_type = normalization_type, fit_src = fit_source)
   )
   dt_metrics_filtered <- dt_metrics[eval(filter_expr)]
   dt_average_filtered <- if (!is.null(dt_average)) dt_average[eval(filter_expr)] else NULL
@@ -398,7 +398,8 @@ plot_dose_response_sa_by_CLs <- function(dt_metrics,
                             normalization_type = normalization_type,
                             colors_vec = colors_vec,
                             plot_averaged_flag = plot_averaged_flag,
-                            plot_fit_flag = plot_fit_flag)
+                            plot_fit_flag = plot_fit_flag,
+                            fit_source = fit_source)
   }
 
   return(plt_list)
@@ -485,7 +486,8 @@ plot_dose_response_sa_by_drugs <- function(dt_metrics,
                             normalization_type = normalization_type,
                             colors_vec = colors_vec,
                             plot_averaged_flag = plot_averaged_flag,
-                            plot_fit_flag = plot_fit_flag)
+                            plot_fit_flag = plot_fit_flag,
+                            fit_source = fit_source)
   }
 
   return(plt_list)

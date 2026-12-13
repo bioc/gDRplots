@@ -748,3 +748,49 @@ test_that("plot_dose_response_sa keeps every requested group with keep_all_group
   sc <- ggplot2::ggplot_build(plt)$plot$scales$get_scales("colour")
   expect_identical(as.character(sc$get_limits()), drug)
 })
+
+test_that("the by_CLs and by_drugs wrappers draw the fit source they are given", {
+  mae <- gDRutils::get_synthetic_data("small")
+  se <- mae[[gDRutils::get_supported_experiments("sa")]]
+  dt_metrics <- add_second_fit_source(gDRutils::convert_se_assay_to_dt(se, "Metrics"))
+  dt_average <- gDRutils::convert_se_assay_to_dt(se, "Averaged")
+  cell_lines <- unique(dt_metrics[["CellLineName"]])[2:4]
+  drugs <- unique(dt_metrics[["DrugName"]])[5:6]
+
+  for (src in c("gDR", "alt")) {
+    by_cls <- plot_dose_response_sa_by_CLs(dt_metrics, dt_average,
+                                           cellline_name_vec = cell_lines, drug_name_vec = drugs,
+                                           normalization_type = "RV", fit_source = src)
+    by_drugs <- plot_dose_response_sa_by_drugs(dt_metrics, dt_average,
+                                               cellline_name_vec = cell_lines[1], drug_name_vec = drugs,
+                                               normalization_type = "RV", fit_source = src)
+    expect_named(by_cls, drugs)
+    expect_named(by_drugs, cell_lines[1])
+
+    # the plots of the wrappers are the ones of a direct call for the same source
+    for (drug in drugs) {
+      single <- plot_dose_response_sa(dt_metrics, dt_average, selection_name = drug,
+                                      group_var = "CellLineName", group_names = cell_lines,
+                                      normalization_type = "RV", fit_source = src)
+      expect_equal(get_layer_data(by_cls[[drug]]), get_layer_data(single))
+    }
+    single <- plot_dose_response_sa(dt_metrics, dt_average, selection_name = cell_lines[1],
+                                    group_var = "DrugName", group_names = drugs,
+                                    normalization_type = "RV", fit_source = src)
+    expect_equal(get_layer_data(by_drugs[[1]]), get_layer_data(single))
+    # both the observed points and the fitted curves are there
+    expect_true(all(vapply(get_layer_data(single)[c(3, 4)], NROW, integer(1)) > 0))
+  }
+
+  # the two sources have different curves, and the default is the pipeline fit
+  curves <- function(src) {
+    get_layer_data(plot_dose_response_sa(dt_metrics, dt_average, selection_name = drugs[1],
+                                         group_var = "CellLineName", group_names = cell_lines,
+                                         normalization_type = "RV", fit_source = src))[[4]]
+  }
+  expect_false(isTRUE(all.equal(curves("gDR")[["y"]], curves("alt")[["y"]])))
+  by_cls_default <- plot_dose_response_sa_by_CLs(dt_metrics, dt_average,
+                                                 cellline_name_vec = cell_lines, drug_name_vec = drugs,
+                                                 normalization_type = "RV")
+  expect_equal(get_layer_data(by_cls_default[[drugs[1]]])[[4]], curves("gDR"))
+})
