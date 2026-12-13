@@ -123,3 +123,37 @@ test_that(".theme_bw builds the theme once and matches ggplot2::theme_bw", {
   testthat::local_mocked_bindings(theme_bw = function(...) stop("theme rebuilt"), .package = "ggplot2")
   expect_identical(.theme_bw(), th)
 })
+
+test_that(".warn_no_fit_source names the sources of a table that has none of the requested one", {
+  dt <- data.table::data.table(
+    normalization_type = c("RV", "RV", "GR", "GR", "GR"),
+    fit_source = c("gDR", "alt", "gDR", "alt", "only_gr")
+  )
+
+  # a classed warning that names the requested source and the sources of the normalization type
+  warn <- tryCatch(.warn_no_fit_source(dt, "RV", "no_such_source"), warning = function(w) w)
+  expect_s3_class(warn, "gDRplots_fit_source_not_found")
+  expect_s3_class(warn, "warning")
+  expect_identical(
+    conditionMessage(warn),
+    paste0("No rows with fit_source 'no_such_source' for normalization type 'RV'; ",
+           "the fit sources of the data are: 'gDR', 'alt'"))
+  expect_warning(.warn_no_fit_source(dt, "GR", "no_such_source"), "'gDR', 'alt', 'only_gr'")
+  # a source of another normalization type does not count
+  expect_warning(.warn_no_fit_source(dt, "RV", "only_gr"), class = "gDRplots_fit_source_not_found")
+
+  # the call that raised it is the one of the plotting function
+  plotting_fn <- function() .warn_no_fit_source(dt, "RV", "no_such_source")
+  warn <- tryCatch(plotting_fn(), warning = function(w) w)
+  expect_identical(conditionCall(warn), quote(plotting_fn()))
+
+  # nothing to say: a source of the table, no source requested, no rows of the normalization type,
+  # a table without the columns (such as the Averaged assay) and an empty table
+  expect_silent(.warn_no_fit_source(dt, "RV", "alt"))
+  expect_silent(.warn_no_fit_source(dt, "RV", NULL))
+  expect_silent(.warn_no_fit_source(dt, "EI", "no_such_source"))
+  expect_silent(.warn_no_fit_source(dt[, .(normalization_type)], "RV", "no_such_source"))
+  expect_silent(.warn_no_fit_source(dt[, .(fit_source)], "RV", "no_such_source"))
+  expect_silent(.warn_no_fit_source(dt[0], "RV", "no_such_source"))
+  expect_null(.warn_no_fit_source(dt, "RV", "alt"))
+})

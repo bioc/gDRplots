@@ -21,7 +21,9 @@
 #'    (\code{\link{get_qual_colors}}); nothing is recycled.
 #' @param plot_averaged_flag logical flag whether plot points with average values
 #' @param plot_fit_flag logical flag whether plot points with fitted values
-#' @param fit_source string source name for metrics
+#' @param fit_source string source name for metrics; only the rows of this source are plotted.
+#'   When \code{dt_metrics} has rows of the normalization type but none of this source, a warning
+#'   names the sources of the table
 #' @param keep_all_groups logical flag; if \code{TRUE}, the legend keeps every entry of
 #'   \code{group_names} in the given order, also the ones without data in this plot, so that
 #'   plots of the same groups have the same legend and colours; it has an effect only when
@@ -148,6 +150,7 @@ plot_dose_response_sa <- function(dt_metrics,
   # filter data for normalization type
   filter_expr <- substitute(normalization_type == norm_type & fit_source == fit_src,
                             list(norm_type = normalization_type, fit_src = fit_source))
+  .warn_no_fit_source(dt_metrics, normalization_type, fit_source)
   dt_met_norm <- dt_metrics[eval(filter_expr)]
   dt_avg_norm <- dt_average[eval(filter_expr)]
 
@@ -379,6 +382,7 @@ plot_dose_response_sa_by_CLs <- function(dt_metrics,
     cellline_name_vec <- cellline_name_vec[cellline_name_vec %in% available_cellline]
   }
 
+  .warn_no_fit_source(dt_metrics, normalization_type, fit_source)
   filter_expr <- substitute(
     normalization_type == norm_type & fit_source == fit_src,
     list(norm_type = normalization_type, fit_src = fit_source)
@@ -457,6 +461,7 @@ plot_dose_response_sa_by_drugs <- function(dt_metrics,
   # filter data for normalization_type and fit_source
   filter_expr <- substitute(normalization_type == norm_type & fit_source == fit_src,
                             list(norm_type = normalization_type, fit_src = fit_source))
+  .warn_no_fit_source(dt_metrics, normalization_type, fit_source)
   dt_metrics <- dt_metrics[eval(filter_expr)]
   dt_average <- dt_average[eval(filter_expr)]
 
@@ -555,6 +560,7 @@ plot_dose_response_sa_qc <- function(dt_metrics,
   # filter data for normalization_type and fit_source
   filter_expr <- substitute(normalization_type == norm_type & fit_source == fit_src,
                             list(norm_type = normalization_type, fit_src = fit_source))
+  .warn_no_fit_source(dt_metrics, normalization_type, fit_source)
   dt_metrics <- dt_metrics[eval(filter_expr)]
   dt_average <- dt_average[eval(filter_expr)]
 
@@ -704,6 +710,7 @@ plot_dose_response_sa_qc_panel <- function(dt_metrics,
   # filter data for normalization_type and fit_source
   filter_expr <- substitute(normalization_type == norm_type & fit_source == fit_src,
                             list(norm_type = normalization_type, fit_src = fit_source))
+  .warn_no_fit_source(dt_metrics, normalization_type, fit_source)
   dt_metrics <- dt_metrics[eval(filter_expr)]
   dt_average <- dt_average[eval(filter_expr)]
 

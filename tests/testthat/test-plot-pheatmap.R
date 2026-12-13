@@ -2106,3 +2106,34 @@ test_that(".get_combo_score_breaks keeps the Bliss scale and spans other scores"
   expect_equal(range(.get_combo_score_breaks(matrix(NA_real_), "beta", 10)), c(-0.7, 0.7))
   expect_equal(range(.get_combo_score_breaks(matrix(0), "beta", 10)), c(-0.1, 0.1))
 })
+
+test_that("the heatmaps warn about a fit source without rows", {
+  mae <- gDRutils::get_synthetic_data("combo_matrix")
+  se_sa <- mae[[gDRutils::get_supported_experiments("sa")]]
+  se_combo <- mae[[gDRutils::get_supported_experiments("combo")]]
+  dt_metrics <- gDRutils::convert_se_assay_to_dt(se_sa, "Metrics")
+  dt_average <- gDRutils::convert_se_assay_to_dt(se_sa, "Averaged")
+  dt_scores <- gDRutils::convert_se_assay_to_dt(se_combo, "scores")
+  dt_combo_metrics <- gDRutils::convert_se_assay_to_dt(se_combo, "Metrics")
+
+  expect_no_such_fit_source(
+    prep_pheatmap_matrix(dt_metrics, "RV", "xc50", fit_source = "no_such_source"))
+  expect_no_such_fit_source(
+    pheatmap_with_anno_sa(dt_metrics, normalization_type = "RV", metric = "xc50", fit_source = "no_such_source"))
+  expect_no_such_fit_source(
+    pheatmap_with_anno_combo(dt_scores, normalization_type = "RV", fit_source = "no_such_source"))
+  expect_no_such_fit_source(
+    pheatmap_with_anno_combo_metrics(dt_combo_metrics, normalization_type = "RV", fit_source = "no_such_source"))
+
+  # the Averaged assay has no fit source: nothing to say there, and a source of the table gives no warning
+  expect_length(fit_source_warnings(
+    pheatmap_qc(dt_average, normalization_type = "RV", fit_source = "no_such_source")), 0L)
+  expect_length(fit_source_warnings(
+    pheatmap_with_anno_sa(dt_metrics, normalization_type = "RV", metric = "xc50", fit_source = "gDR")), 0L)
+
+  # the matrix of a second source holds its rows only
+  dt_two <- add_second_fit_source(dt_metrics)
+  expect_equal(prep_pheatmap_matrix(dt_two, "RV", "ec50", fit_source = "alt"),
+               prep_pheatmap_matrix(dt_metrics, "RV", "ec50") * 10)
+  expect_equal(prep_pheatmap_matrix(dt_two, "RV", "ec50"), prep_pheatmap_matrix(dt_metrics, "RV", "ec50"))
+})

@@ -794,3 +794,42 @@ test_that("the by_CLs and by_drugs wrappers draw the fit source they are given",
                                                  normalization_type = "RV")
   expect_equal(get_layer_data(by_cls_default[[drugs[1]]])[[4]], curves("gDR"))
 })
+
+test_that("the single-agent curve plots warn about a fit source without rows", {
+  mae <- gDRutils::get_synthetic_data("small")
+  se <- mae[[gDRutils::get_supported_experiments("sa")]]
+  dt_metrics <- add_second_fit_source(gDRutils::convert_se_assay_to_dt(se, "Metrics"))
+  dt_average <- gDRutils::convert_se_assay_to_dt(se, "Averaged")
+  cell_lines <- unique(dt_metrics[["CellLineName"]])[2:4]
+  drugs <- unique(dt_metrics[["DrugName"]])[5:6]
+  sources <- c("gDR", "alt")
+
+  expect_no_such_fit_source(
+    plot_dose_response_sa(dt_metrics, dt_average, drugs[1], "CellLineName", cell_lines, "RV",
+                          fit_source = "no_such_source"),
+    sources)
+  expect_no_such_fit_source(
+    plot_dose_response_sa_by_CLs(dt_metrics, dt_average, cell_lines, drugs, "RV",
+                                 fit_source = "no_such_source"),
+    sources)
+  expect_no_such_fit_source(
+    plot_dose_response_sa_by_drugs(dt_metrics, dt_average, cell_lines, drugs, "RV",
+                                   fit_source = "no_such_source"),
+    sources)
+  expect_no_such_fit_source(
+    plot_dose_response_sa_qc(dt_metrics, dt_average, cell_lines[1], drugs[1], "RV",
+                             fit_source = "no_such_source"),
+    sources)
+  expect_no_such_fit_source(
+    plot_dose_response_sa_qc_panel(dt_metrics, dt_average, cell_lines[1], drugs, "RV",
+                                   fit_source = "no_such_source"),
+    sources)
+
+  # a fit source of the table gives no warning
+  for (src in sources) {
+    expect_length(fit_source_warnings(
+      plot_dose_response_sa_by_CLs(dt_metrics, dt_average, cell_lines, drugs, "RV", fit_source = src)), 0L)
+    expect_length(fit_source_warnings(
+      plot_dose_response_sa_by_drugs(dt_metrics, dt_average, cell_lines, drugs, "RV", fit_source = src)), 0L)
+  }
+})

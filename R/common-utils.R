@@ -205,3 +205,40 @@ round_to_unique_string <- function(num_vec,
   # final
   return(final_char_vec)
 }
+
+#' Warn when no row has the requested fit source
+#'
+#' The plotting functions keep the rows of one normalization type and one fit source. When a
+#' table has rows of the normalization type but none of the fit source, the plot is empty or
+#' fails later with a message that does not name the cause. This helper raises a warning of class
+#' \code{gDRplots_fit_source_not_found} that names the requested fit source and the fit sources of
+#' the table; it is a warning and not an error so that a report keeps rendering.
+#' It does nothing for a \code{NULL} fit source, for a table without a \code{normalization_type}
+#' or \code{fit_source} column (for example the \code{Averaged} assay), and for a table without
+#' rows of the normalization type, which is a different problem.
+#'
+#' @param dt data.table with the rows to be filtered
+#' @param normalization_type string with the normalization type to be kept
+#' @param fit_source string with the fit source to be kept, or \code{NULL}
+#'
+#' @return \code{NULL}, invisibly; the function is called for the warning.
+#'
+#' @keywords internal
+.warn_no_fit_source <- function(dt, normalization_type, fit_source) {
+  if (is.null(fit_source) || !all(c("normalization_type", "fit_source") %in% names(dt))) {
+    return(invisible(NULL))
+  }
+  caller <- sys.call(-1L)
+  in_norm <- dt[["normalization_type"]] %in% normalization_type
+  sources <- unique(as.character(dt[["fit_source"]][in_norm]))
+  if (length(sources) == 0L || fit_source %in% sources) {
+    return(invisible(NULL))
+  }
+  warning(warningCondition(
+    sprintf("No rows with fit_source '%s' for normalization type '%s'; the fit sources of the data are: %s",
+            fit_source, normalization_type, toString(sprintf("'%s'", sources))),
+    class = "gDRplots_fit_source_not_found",
+    call = caller
+  ))
+  invisible(NULL)
+}

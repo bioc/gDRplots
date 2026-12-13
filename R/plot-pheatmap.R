@@ -98,6 +98,7 @@ pheatmap_qc <- function(
   # select data for normalization type
   filter_expr <- substitute(normalization_type == norm_type & fit_source == fit_src,
                             list(norm_type = normalization_type, fit_src = fit_source))
+  .warn_no_fit_source(dt_average, normalization_type, fit_source)
   tab_response <- dt_average[eval(filter_expr)]
 
   # fill column
@@ -1461,6 +1462,7 @@ pheatmap_with_anno_combo_metrics <- function(
 
   filter_expr <- substitute(normalization_type == norm_type & fit_source == fit_src,
                             list(norm_type = normalization_type, fit_src = fit_source))
+  .warn_no_fit_source(dt_to_use, normalization_type, fit_source)
   dt_sub <- dt_to_use[eval(filter_expr)]
 
   dt_sub <- dt_sub[dilution_drug != "codilution"]
@@ -1825,6 +1827,7 @@ prep_pheatmap_matrix <- function(dt_response,
   # select data for normalization type
   filter_expr <- substitute(normalization_type == norm_type & fit_source == fit_src,
                             list(norm_type = normalization_type, fit_src = fit_source))
+  .warn_no_fit_source(dt_response, normalization_type, fit_source)
   tab_response <- dt_response[eval(filter_expr)]
 
   # prep data
