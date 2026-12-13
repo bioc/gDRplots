@@ -1,3 +1,8 @@
+## gDRplots 1.1.8 - 2026-12-13
+* add `conc_unit` to the curve and combination heatmap plots to label each concentration axis with the unit of its drug
+* add `experiment_type` to the curve plots and `prep_nested_plot_chunk()` to take the response label from the registry
+* use gDRutils 1.13.18 or newer, which has the unit and normalization records that the labels are read from
+
 ## gDRplots 1.1.7 - 2026-12-09
 * fix report helpers running drug and cell-line names as R code; drop `knitr::knit_expand()` from the chunk builders
 * use indices for chunk labels and plot references, and HTML entities for names in headers and paths in links
