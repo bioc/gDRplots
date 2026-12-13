@@ -1,3 +1,8 @@
+## gDRplots 1.1.8 - 2026-12-13
+* fix `plot_dose_response_sa_by_CLs()` and `plot_dose_response_sa_by_drugs()` to use the `fit_source` argument
+* add a warning that names the fit sources of the data when no row has the `fit_source` of a plot
+* add `fit_source` to `analyze_cgs_conditions()`, `plot_var_stat_qc()` and `plot_fitting_acc()`, `"gDR"` by default
+
 ## gDRplots 1.1.7 - 2026-12-09
 * fix report helpers running drug and cell-line names as R code; drop `knitr::knit_expand()` from the chunk builders
 * use indices for chunk labels and plot references, and HTML entities for names in headers and paths in links
