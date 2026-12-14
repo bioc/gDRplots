@@ -41,9 +41,7 @@ missing, or extra entries fall back to the default palette
 
 \item{plot_fit_flag}{logical flag whether plot points with fitted values}
 
-\item{fit_source}{string source name for metrics; only the rows of this source are plotted.
-When \code{dt_metrics} has rows of the normalization type but none of this source, a warning
-names the sources of the table}
+\item{fit_source}{string source name for metrics}
 }
 \value{
 list of \code{ggplot objects} containing plots of dose-response curves

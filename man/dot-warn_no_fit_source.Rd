@@ -9,7 +9,7 @@
 \arguments{
 \item{dt}{data.table with the rows to be filtered}
 
-\item{normalization_type}{string with the normalization type to be kept}
+\item{normalization_type}{character vector with the normalization types to be kept}
 
 \item{fit_source}{string with the fit source to be kept, or \code{NULL}}
 }
@@ -17,13 +17,25 @@
 \code{NULL}, invisibly; the function is called for the warning.
 }
 \description{
-The plotting functions keep the rows of one normalization type and one fit source. When a
-table has rows of the normalization type but none of the fit source, the plot is empty or
-fails later with a message that does not name the cause. This helper raises a warning of class
-\code{gDRplots_fit_source_not_found} that names the requested fit source and the fit sources of
-the table; it is a warning and not an error so that a report keeps rendering.
+The plotting functions keep the rows of the requested normalization types and fit source.
+When the table has rows of the normalization types but none of the fit source, this helper
+raises a warning that names the requested fit source and the fit sources of the table.
 It does nothing for a \code{NULL} fit source, for a table without a \code{normalization_type}
 or \code{fit_source} column (for example the \code{Averaged} assay), and for a table without
-rows of the normalization type, which is a different problem.
+rows of the normalization types.
+}
+\examples{
+dt <- data.table::data.table(
+  normalization_type = c("RV", "RV", "GR"),
+  fit_source = c("gDR", "alt", "gDR")
+)
+# a fit source of the table: no warning
+gDRplots:::.warn_no_fit_source(dt, "RV", "alt")
+# a fit source without rows: a warning that names the fit sources of the table
+tryCatch(
+  gDRplots:::.warn_no_fit_source(dt, "RV", "other"),
+  warning = function(w) conditionMessage(w)
+)
+
 }
 \keyword{internal}

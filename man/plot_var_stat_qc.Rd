@@ -27,7 +27,7 @@ one of: "GR" ("GRvalue") or "RV" ("RelativeViability")}
 
 \item{with_table}{logical whether table with metric values should be shown next to the plot}
 
-\item{fit_source}{string source name for metrics; only the rows of this source are plotted}
+\item{fit_source}{string source name for metrics}
 }
 \value{
 \code{ggplot} object containing lollipop plot with stat value for each drug

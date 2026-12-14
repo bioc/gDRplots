@@ -477,7 +477,10 @@ pheatmap_with_anno_sa <- function(
   if (is.null(dt_metrics_capped)) {
     mat_cvd <- mat_cvd_raw
   } else {
-    mat_cvd <- prep_pheatmap_matrix(dt_response = dt_metrics_capped,
+    # the warning about a fit source without rows was raised for dt_metrics above
+    filter_expr <- substitute(normalization_type == norm_type & fit_source == fit_src,
+                              list(norm_type = normalization_type, fit_src = fit_source))
+    mat_cvd <- prep_pheatmap_matrix(dt_response = dt_metrics_capped[eval(filter_expr)],
                                     normalization_type = normalization_type,
                                     metric = metric,
                                     fit_source = fit_source,

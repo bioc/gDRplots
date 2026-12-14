@@ -86,7 +86,7 @@
 
   checkmate::assert_choice(experiment_type, choices = c("sa", "combo"))
   checkmate::assert_subset(normalization_type_vec, choices = c("GR", "RV"))
-  checkmate::assert_string(fit_source, null.ok = TRUE)
+  checkmate::assert_string(fit_source)
   checkmate::assert_string(meta_data_path)
   checkmate::assert_true(grepl("\\.csv(\\.gz)?$", meta_data_path, ignore.case = TRUE),
                          .var.name = "File extension must be exactly '.csv' or '.csv.gz'")
@@ -157,11 +157,23 @@
                             list(norm_type = normalization_type_vec, fit_src = fit_source))
 
   if (experiment_type == "sa") {
-    if (!is.null(dt_metrics_sa)) dt_metrics_sa <- dt_metrics_sa[eval(filter_expr)]
-    if (!is.null(dt_average)) dt_average <- dt_average[eval(filter_expr)]
+    if (!is.null(dt_metrics_sa)) {
+      .warn_no_fit_source(dt_metrics_sa, normalization_type_vec, fit_source)
+      dt_metrics_sa <- dt_metrics_sa[eval(filter_expr)]
+    }
+    if (!is.null(dt_average)) {
+      .warn_no_fit_source(dt_average, normalization_type_vec, fit_source)
+      dt_average <- dt_average[eval(filter_expr)]
+    }
   } else { # combo
-    if (!is.null(dt_metrics_combo)) dt_metrics_combo <- dt_metrics_combo[eval(filter_expr)]
-    if (!is.null(dt_scores)) dt_scores <- dt_scores[eval(filter_expr)]
+    if (!is.null(dt_metrics_combo)) {
+      .warn_no_fit_source(dt_metrics_combo, normalization_type_vec, fit_source)
+      dt_metrics_combo <- dt_metrics_combo[eval(filter_expr)]
+    }
+    if (!is.null(dt_scores)) {
+      .warn_no_fit_source(dt_scores, normalization_type_vec, fit_source)
+      dt_scores <- dt_scores[eval(filter_expr)]
+    }
   }
 
   # adjust drug list

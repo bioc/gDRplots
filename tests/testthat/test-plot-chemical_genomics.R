@@ -175,11 +175,10 @@ test_that("analyze_cgs_conditions reports a condition without data", {
 test_that("analyze_cgs_conditions compares the fits of the requested source", {
   cond1 <- list(cell_line = "CellLineName_1", cotrt_value = 1)
   cond2 <- list(cell_line = "CellLineName_2", cotrt_value = 0)
-  second <- data.table::copy(metrics_data)
-  second[, `:=`(fit_source = "alt", x_mean = x_mean * 2)]
-  dt <- rbind(metrics_data, second)
+  second_source <- c(x_mean = 2)
+  dt <- add_second_fit_source(metrics_data, factors = second_source)
 
-  # the default is the pipeline fit, whatever else the table holds
+  # default fit_source
   res_gdr <- analyze_cgs_conditions(dt, cond1, cond2)
   res_one_source <- analyze_cgs_conditions(metrics_data, cond1, cond2)
   expect_equal(res_gdr[[1]]$metrics_diff, res_one_source[[1]]$metrics_diff)
@@ -187,19 +186,50 @@ test_that("analyze_cgs_conditions compares the fits of the requested source", {
 
   res_alt <- analyze_cgs_conditions(dt, cond1, cond2, fit_source = "alt")
   d <- res_alt[[1]]$metrics_diff
-  rv <- second[normalization_type == "RV" & DrugName == d$DrugName[1]]
+  rv <- dt[fit_source == "alt" & normalization_type == "RV" & DrugName == d$DrugName[1]]
   expected <- mean(rv[CellLineName == "CellLineName_1" & cotrt_value == 1, x_mean]) -
     mean(rv[CellLineName == "CellLineName_2" & cotrt_value == 0, x_mean])
   expect_equal(d$x_mean[1], expected)
-  expect_equal(d$x_mean, res_gdr[[1]]$metrics_diff$x_mean * 2)
+  expect_equal(d$x_mean, res_gdr[[1]]$metrics_diff$x_mean * second_source[["x_mean"]])
 
   # a table without a fit_source column is used as it is
   no_source <- data.table::copy(metrics_data)[, fit_source := NULL]
   expect_equal(analyze_cgs_conditions(no_source, cond1, cond2)[[1]]$metrics_diff,
                res_gdr[[1]]$metrics_diff)
 
-  expect_no_such_fit_source(analyze_cgs_conditions(dt, cond1, cond2, fit_source = "no_such_source"),
-                            c("gDR", "alt"))
+  # a fit source without rows: the warning names the cause, and the comparison has no data
+  expect_warning(
+    expect_error(analyze_cgs_conditions(dt, cond1, cond2, fit_source = "no_such_source"),
+                 "No RV data for 'CellLineName_1'"),
+    "fit_source 'no_such_source' for normalization type 'RV'; the fit sources of the data are: 'gDR', 'alt'",
+    fixed = TRUE)
   expect_error(analyze_cgs_conditions(dt, cond1, cond2, fit_source = 1),
                "Assertion on 'fit_source' failed: Must be of type 'string'")
+  expect_error(analyze_cgs_conditions(dt, cond1, cond2, fit_source = NULL),
+               "Assertion on 'fit_source' failed: Must be of type 'string'")
+})
+
+test_that("analyze_cgs_conditions of a table with only the default fit source is the comparison of its rows", {
+  cond1 <- list(cell_line = "CellLineName_1", cotrt_value = 1)
+  cond2 <- list(cell_line = "CellLineName_2", cotrt_value = 0)
+  gdr_only <- metrics_data[fit_source == "gDR"]
+  expect_identical(unique(gdr_only[["fit_source"]]), "gDR")
+
+  res <- analyze_cgs_conditions(gdr_only, cond1, cond2)
+  d <- res[[1]]$metrics_diff
+
+  # the difference of the mean of x_mean of the two conditions, for each drug that has both conditions
+  # and a mechanism of action with more than three such drugs, from the rows of the table
+  rv <- gdr_only[normalization_type == "RV" & !drug_moa %in% c("unknown", "Unknown")]
+  expected <- rv[, list(c1 = mean(x_mean[CellLineName == "CellLineName_1" & cotrt_value == 1], na.rm = TRUE),
+                        c2 = mean(x_mean[CellLineName == "CellLineName_2" & cotrt_value == 0], na.rm = TRUE),
+                        moa = drug_moa[1]),
+                 by = "DrugName"]
+  expected <- expected[!is.nan(c1) & !is.nan(c2)]
+  expected <- expected[moa %in% expected[, .N, by = "moa"][N > 3, moa]]
+  expect_gt(NROW(d), 0L)
+  expect_setequal(d$DrugName, expected$DrugName)
+  expect_equal(d$x_mean, (expected$c1 - expected$c2)[match(d$DrugName, expected$DrugName)])
+  # the same as with the default source named
+  expect_equal(analyze_cgs_conditions(gdr_only, cond1, cond2, fit_source = "gDR")[[1]]$metrics_diff, d)
 })

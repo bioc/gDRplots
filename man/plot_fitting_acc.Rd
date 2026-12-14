@@ -21,7 +21,7 @@ and single-agent \code{SummarizedExperiment}}
 \item{normalization_type}{string with normalization_types to be selected
 one of: "GR" ("GRvalue") or "RV" ("RelativeViability")}
 
-\item{fit_source}{string source name for metrics; only the rows of this source are plotted}
+\item{fit_source}{string source name for metrics}
 }
 \value{
 \code{ggplot} object containing panel with lollipop plots with r2 and rss values for each drug

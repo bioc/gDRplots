@@ -952,33 +952,57 @@ test_that("the boxplots of metrics warn about a fit source without rows", {
   dt_metrics <- gDRutils::convert_se_assay_to_dt(mae[[gDRutils::get_supported_experiments("sa")]], "Metrics")
   dt_scores <- gDRutils::convert_se_assay_to_dt(mae[[gDRutils::get_supported_experiments("combo")]], "scores")
   cell_line <- "cellline_MC"
+  msg <- "fit_source 'no_such_source' for normalization type 'RV'; the fit sources of the data are: 'gDR'"
 
-  expect_no_such_fit_source(
-    plot_boxplot_metric_sa(dt_metrics, "CellLineName", "RV", fit_source = "no_such_source"))
-  expect_no_such_fit_source(
-    plot_boxplot_metric_sa_by_CLs(dt_metrics, "RV", fit_source = "no_such_source"))
-  expect_no_such_fit_source(
-    plot_boxplot_metric_sa_by_drugs(dt_metrics, "RV", fit_source = "no_such_source"))
-  expect_no_such_fit_source(
-    plot_boxplot_metric_sa_by_grp(dt_metrics, "CellLineName", cell_line, "drug_moa", normalization_type = "RV",
-                                  fit_source = "no_such_source"))
-  expect_no_such_fit_source(
-    plot_boxplot_metric_combo(dt_scores, "CellLineName", "RV", fit_source = "no_such_source"))
-  expect_no_such_fit_source(
-    plot_boxplot_metric_combo_by_CLs(dt_scores, "RV", fit_source = "no_such_source"))
-  expect_no_such_fit_source(
-    plot_boxplot_metric_combo_by_grp(dt_scores, "CellLineName", cell_line, "drug_moa", normalization_type = "RV",
-                                     fit_source = "no_such_source"))
+  # a fit source without rows: the warning names the cause and the call returns a plot without data
+  expect_warning(
+    plt <- plot_boxplot_metric_sa(dt_metrics, "CellLineName", "RV", fit_source = "no_such_source"),
+    msg, fixed = TRUE)
+  expect_s3_class(plt, "ggplot")
+  expect_equal(NROW(plt$data), 0L)
+  expect_warning(
+    plt <- plot_boxplot_metric_sa_by_CLs(dt_metrics, "RV", fit_source = "no_such_source"),
+    msg, fixed = TRUE)
+  expect_s3_class(plt, "ggplot")
+  expect_warning(
+    plt <- plot_boxplot_metric_sa_by_drugs(dt_metrics, "RV", fit_source = "no_such_source"),
+    msg, fixed = TRUE)
+  expect_s3_class(plt, "ggplot")
+  expect_warning(
+    plt <- plot_boxplot_metric_sa_by_grp(dt_metrics, "CellLineName", cell_line, "drug_moa",
+                                         normalization_type = "RV", fit_source = "no_such_source"),
+    msg, fixed = TRUE)
+  expect_s3_class(plt, "ggplot")
+  expect_warning(
+    plt <- plot_boxplot_metric_combo(dt_scores, "CellLineName", "RV", fit_source = "no_such_source"),
+    msg, fixed = TRUE)
+  expect_s3_class(plt, "ggplot")
+  expect_equal(NROW(plt$data), 0L)
+  expect_warning(
+    plt <- plot_boxplot_metric_combo_by_CLs(dt_scores, "RV", fit_source = "no_such_source"),
+    msg, fixed = TRUE)
+  expect_s3_class(plt, "ggplot")
+  expect_warning(
+    plt <- plot_boxplot_metric_combo_by_grp(dt_scores, "CellLineName", cell_line, "drug_moa",
+                                            normalization_type = "RV", fit_source = "no_such_source"),
+    msg, fixed = TRUE)
+  expect_s3_class(plt, "ggplot")
 
-  # a fit source of the table gives no warning
-  expect_length(fit_source_warnings(
-    plot_boxplot_metric_sa(dt_metrics, "CellLineName", "RV", fit_source = "gDR")), 0L)
-  expect_length(fit_source_warnings(
-    plot_boxplot_metric_combo(dt_scores, "CellLineName", "RV", fit_source = "gDR")), 0L)
+  # one warning per call: the wrappers call the function that filters once
+  warns <- testthat::capture_warnings(plot_boxplot_metric_sa_by_CLs(dt_metrics, "RV", fit_source = "no_such_source"))
+  expect_length(warns, 1L)
+
+  # a fit source of the table gives no warning and a plot with data
+  expect_warning(plt <- plot_boxplot_metric_sa(dt_metrics, "CellLineName", "RV", fit_source = "gDR"), NA)
+  expect_s3_class(plt, "ggplot")
+  expect_gt(NROW(plt$data), 0L)
+  expect_warning(plt <- plot_boxplot_metric_combo(dt_scores, "CellLineName", "RV", fit_source = "gDR"), NA)
+  expect_s3_class(plt, "ggplot")
+  expect_gt(NROW(plt$data), 0L)
 
   # the boxplots of the second source are the ones of its rows only
   dt_two <- add_second_fit_source(dt_metrics)
   plt_alt <- plot_boxplot_metric_sa(dt_two, "CellLineName", "RV", "ec50", fit_source = "alt")
   plt_gdr <- plot_boxplot_metric_sa(dt_two, "CellLineName", "RV", "ec50", fit_source = "gDR")
-  expect_equal(plt_alt$data$ec50, plt_gdr$data$ec50 * 10)
+  expect_equal(plt_alt$data$ec50, plt_gdr$data$ec50 * SECOND_SOURCE_FACTORS[["ec50"]])
 })

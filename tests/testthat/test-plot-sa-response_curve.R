@@ -779,20 +779,24 @@ test_that("the by_CLs and by_drugs wrappers draw the fit source they are given",
                                     normalization_type = "RV", fit_source = src)
     expect_equal(get_layer_data(by_drugs[[1]]), get_layer_data(single))
     # both the observed points and the fitted curves are there
-    expect_true(all(vapply(get_layer_data(single)[c(3, 4)], NROW, integer(1)) > 0))
+    layers <- get_layer_data(single, geom = c("GeomPoint", "GeomLine"))
+    expect_length(layers, 2L)
+    expect_true(all(vapply(layers, NROW, integer(1)) > 0))
   }
 
-  # the two sources have different curves, and the default is the pipeline fit
+  # the two sources have different curves
   curves <- function(src) {
-    get_layer_data(plot_dose_response_sa(dt_metrics, dt_average, selection_name = drugs[1],
-                                         group_var = "CellLineName", group_names = cell_lines,
-                                         normalization_type = "RV", fit_source = src))[[4]]
+    plt <- plot_dose_response_sa(dt_metrics, dt_average, selection_name = drugs[1],
+                                 group_var = "CellLineName", group_names = cell_lines,
+                                 normalization_type = "RV", fit_source = src)
+    get_layer_data(plt, geom = "GeomLine")[[1]]
   }
   expect_false(isTRUE(all.equal(curves("gDR")[["y"]], curves("alt")[["y"]])))
+  # default fit_source
   by_cls_default <- plot_dose_response_sa_by_CLs(dt_metrics, dt_average,
                                                  cellline_name_vec = cell_lines, drug_name_vec = drugs,
                                                  normalization_type = "RV")
-  expect_equal(get_layer_data(by_cls_default[[drugs[1]]])[[4]], curves("gDR"))
+  expect_equal(get_layer_data(by_cls_default[[drugs[1]]], geom = "GeomLine")[[1]], curves("gDR"))
 })
 
 test_that("the single-agent curve plots warn about a fit source without rows", {
@@ -802,34 +806,69 @@ test_that("the single-agent curve plots warn about a fit source without rows", {
   dt_average <- gDRutils::convert_se_assay_to_dt(se, "Averaged")
   cell_lines <- unique(dt_metrics[["CellLineName"]])[2:4]
   drugs <- unique(dt_metrics[["DrugName"]])[5:6]
-  sources <- c("gDR", "alt")
+  msg <- "fit_source 'no_such_source' for normalization type 'RV'; the fit sources of the data are: 'gDR', 'alt'"
 
-  expect_no_such_fit_source(
-    plot_dose_response_sa(dt_metrics, dt_average, drugs[1], "CellLineName", cell_lines, "RV",
-                          fit_source = "no_such_source"),
-    sources)
-  expect_no_such_fit_source(
-    plot_dose_response_sa_by_CLs(dt_metrics, dt_average, cell_lines, drugs, "RV",
+  # a fit source without rows: the warning names the cause, and the plots have no curves
+  # (the Averaged assay has no fit source column, so its points are drawn)
+  expect_warning(
+    plt <- plot_dose_response_sa(dt_metrics, dt_average, drugs[1], "CellLineName", cell_lines, "RV",
                                  fit_source = "no_such_source"),
-    sources)
-  expect_no_such_fit_source(
-    plot_dose_response_sa_by_drugs(dt_metrics, dt_average, cell_lines, drugs, "RV",
-                                   fit_source = "no_such_source"),
-    sources)
-  expect_no_such_fit_source(
-    plot_dose_response_sa_qc(dt_metrics, dt_average, cell_lines[1], drugs[1], "RV",
-                             fit_source = "no_such_source"),
-    sources)
-  expect_no_such_fit_source(
-    plot_dose_response_sa_qc_panel(dt_metrics, dt_average, cell_lines[1], drugs, "RV",
-                                   fit_source = "no_such_source"),
-    sources)
+    msg, fixed = TRUE)
+  expect_s3_class(plt, "ggplot")
+  expect_length(get_layer_data(plt, geom = "GeomLine"), 0L)
+  expect_length(get_layer_data(plt, geom = "GeomPoint"), 1L)
+  expect_warning(
+    plts <- plot_dose_response_sa_by_CLs(dt_metrics, dt_average, cell_lines, drugs, "RV",
+                                         fit_source = "no_such_source"),
+    msg, fixed = TRUE)
+  expect_named(plts, drugs)
+  expect_length(get_layer_data(plts[[1]], geom = "GeomLine"), 0L)
+  # without fits there are no cell lines to draw
+  expect_warning(
+    plts <- plot_dose_response_sa_by_drugs(dt_metrics, dt_average, cell_lines, drugs, "RV",
+                                           fit_source = "no_such_source"),
+    msg, fixed = TRUE)
+  expect_length(plts, 0L)
+  expect_warning(
+    plt <- plot_dose_response_sa_qc(dt_metrics, dt_average, cell_lines[1], drugs[1], "RV",
+                                    fit_source = "no_such_source"),
+    msg, fixed = TRUE)
+  expect_s3_class(plt, "ggplot")
+  expect_warning(
+    plt <- plot_dose_response_sa_qc_panel(dt_metrics, dt_average, cell_lines[1], drugs, "RV",
+                                          fit_source = "no_such_source"),
+    msg, fixed = TRUE)
+  expect_s3_class(plt, "ggplot")
 
-  # a fit source of the table gives no warning
-  for (src in sources) {
-    expect_length(fit_source_warnings(
-      plot_dose_response_sa_by_CLs(dt_metrics, dt_average, cell_lines, drugs, "RV", fit_source = src)), 0L)
-    expect_length(fit_source_warnings(
-      plot_dose_response_sa_by_drugs(dt_metrics, dt_average, cell_lines, drugs, "RV", fit_source = src)), 0L)
+  # one warning per call: the inner calls of the wrappers get the rows of the source only
+  warns <- testthat::capture_warnings(
+    plot_dose_response_sa_by_CLs(dt_metrics, dt_average, cell_lines, drugs, "RV", fit_source = "no_such_source"))
+  expect_length(warns, 1L)
+  warns <- testthat::capture_warnings(
+    plot_dose_response_sa_by_drugs(dt_metrics, dt_average, cell_lines, drugs, "RV", fit_source = "no_such_source"))
+  expect_length(warns, 1L)
+
+  # a fit source of the table gives no warning and plots with data
+  for (src in c("gDR", "alt")) {
+    expect_warning(
+      plts <- plot_dose_response_sa_by_CLs(dt_metrics, dt_average, cell_lines, drugs, "RV", fit_source = src),
+      NA)
+    expect_gt(length(get_layer_data(plts[[1]], geom = c("GeomPoint", "GeomLine"))), 0L)
+    expect_warning(
+      plts <- plot_dose_response_sa_by_drugs(dt_metrics, dt_average, cell_lines, drugs, "RV", fit_source = src),
+      NA)
+    expect_gt(length(get_layer_data(plts[[1]], geom = c("GeomPoint", "GeomLine"))), 0L)
   }
+})
+
+test_that("the single-agent wrappers reject a NULL fit source", {
+  mae <- gDRutils::get_synthetic_data("small")
+  se <- mae[[gDRutils::get_supported_experiments("sa")]]
+  dt_metrics <- gDRutils::convert_se_assay_to_dt(se, "Metrics")
+  dt_average <- gDRutils::convert_se_assay_to_dt(se, "Averaged")
+
+  expect_error(plot_dose_response_sa_by_CLs(dt_metrics, dt_average, normalization_type = "RV", fit_source = NULL),
+               "Assertion on 'fit_source' failed: Must be of type 'string'")
+  expect_error(plot_dose_response_sa_by_drugs(dt_metrics, dt_average, normalization_type = "RV", fit_source = NULL),
+               "Assertion on 'fit_source' failed: Must be of type 'string'")
 })
