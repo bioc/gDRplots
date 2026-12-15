@@ -165,6 +165,13 @@ plot_dose_response_combo_series <- function(dt_metrics,
                     drug1_name, drug2_name, toString(cl_missing)))
   }
 
+  # the fits of the requested source are selected here, so that a fit source without rows gives
+  # one warning and not one for each cell line
+  filter_expr <- substitute(normalization_type == norm_type & fit_source == fit_src,
+                            list(norm_type = normalization_type, fit_src = fit_source))
+  .warn_no_fit_source(series$metrics, normalization_type, fit_source)
+  series$metrics <- series$metrics[eval(filter_expr)]
+
   # the series reuse plot_dose_response_sa(): each curve is a "drug" whose name is the series
   # label, so changes to how that function names, titles or filters drugs reach these plots too
   plots <- lapply(cl_to_plot, function(cl) {

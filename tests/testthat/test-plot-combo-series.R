@@ -203,3 +203,36 @@ test_that(".get_cotreatment_series puts the unit of the fixed drug in the legend
   series <- .get_cotreatment_series(pair_tables, "drug_002", "drug_026", "drug_2", id_cols, fixed_unit = "nM")
   expect_identical(series$legend_title, bquote(.("drug_026") ~ "[" ~ .("nM") ~ "]"))
 })
+
+test_that("plot_dose_response_combo_series warns once about a fit source without rows", {
+  dt <- combo_tables("combo_2dose_nonoise")
+  cls <- unique(dt$metrics[["CellLineName"]])
+  expect_gt(length(cls), 1L)
+  msg <- "fit_source 'no_such_source' for normalization type 'RV'; the fit sources of the data are: 'gDR'"
+
+  # one warning for the call, not one for each cell line; the panels have no data
+  warns <- testthat::capture_warnings(
+    plt <- plot_dose_response_combo_series(dt$metrics, dt$average, "drug_002", "drug_026", cls,
+                                           layout = "cotreatment", normalization_type = "RV",
+                                           fit_source = "no_such_source"))
+  expect_length(warns, 1L)
+  expect_match(warns, msg, fixed = TRUE)
+  expect_s3_class(plt, "patchwork")
+  # no curves in any panel, the averaged values are there
+  for (i in seq_along(cls)) {
+    expect_length(get_layer_data(plt[[i]], geom = "GeomLine"), 0L)
+    expect_length(get_layer_data(plt[[i]], geom = "GeomPoint"), 1L)
+  }
+
+  # a fit source of the table gives no warning, and its curves
+  dt_two <- add_second_fit_source(dt$metrics)
+  curves <- function(src) {
+    expect_warning(
+      plt <- plot_dose_response_combo_series(dt_two, dt$average, "drug_002", "drug_026", cls,
+                                             layout = "cotreatment", normalization_type = "RV", fit_source = src),
+      NA)
+    get_layer_data(plt[[1]], geom = "GeomLine")[[1]]
+  }
+  expect_gt(NROW(curves("gDR")), 0L)
+  expect_false(isTRUE(all.equal(curves("gDR")[["y"]], curves("alt")[["y"]])))
+})

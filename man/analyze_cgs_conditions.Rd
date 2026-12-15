@@ -9,7 +9,8 @@ analyze_cgs_conditions(
   condition1,
   condition2,
   metrics = "x_mean",
-  normalization_type = "RV"
+  normalization_type = "RV",
+  fit_source = "gDR"
 )
 }
 \arguments{
@@ -24,6 +25,9 @@ alone).}
 "ec50", "x_max". \code{xc50} is compared on the log10 scale.}
 
 \item{normalization_type}{A string, "RV" or "GR".}
+
+\item{fit_source}{A string with the source of the fits to compare; a table without a
+\code{fit_source} column is used as it is.}
 }
 \value{
 A list of one element, named \code{"<condition1> vs. <condition2>"}, with \code{fgsea},

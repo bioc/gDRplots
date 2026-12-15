@@ -2106,3 +2106,75 @@ test_that(".get_combo_score_breaks keeps the Bliss scale and spans other scores"
   expect_equal(range(.get_combo_score_breaks(matrix(NA_real_), "beta", 10)), c(-0.7, 0.7))
   expect_equal(range(.get_combo_score_breaks(matrix(0), "beta", 10)), c(-0.1, 0.1))
 })
+
+test_that("the heatmaps warn about a fit source without rows", {
+  mae <- gDRutils::get_synthetic_data("combo_matrix")
+  se_sa <- mae[[gDRutils::get_supported_experiments("sa")]]
+  se_combo <- mae[[gDRutils::get_supported_experiments("combo")]]
+  dt_metrics <- gDRutils::convert_se_assay_to_dt(se_sa, "Metrics")
+  dt_average <- gDRutils::convert_se_assay_to_dt(se_sa, "Averaged")
+  dt_scores <- gDRutils::convert_se_assay_to_dt(se_combo, "scores")
+  dt_combo_metrics <- gDRutils::convert_se_assay_to_dt(se_combo, "Metrics")
+  msg <- "fit_source 'no_such_source' for normalization type 'RV'; the fit sources of the data are: 'gDR'"
+
+  # a fit source without rows: the warning names the cause, and the matrix is empty
+  expect_warning(
+    mat <- prep_pheatmap_matrix(dt_metrics, "RV", "xc50", fit_source = "no_such_source"),
+    msg, fixed = TRUE)
+  expect_true(is.matrix(mat))
+  expect_equal(NROW(mat), 0L)
+  # the functions that build a heatmap from the empty matrix fail after the warning
+  expect_warning(
+    expect_error(pheatmap_with_anno_sa(dt_metrics, normalization_type = "RV", metric = "xc50",
+                                       fit_source = "no_such_source")),
+    msg, fixed = TRUE)
+  expect_warning(
+    expect_error(pheatmap_with_anno_combo(dt_scores, normalization_type = "RV", fit_source = "no_such_source")),
+    msg, fixed = TRUE)
+  expect_warning(
+    expect_error(pheatmap_with_anno_combo_metrics(dt_combo_metrics, normalization_type = "RV",
+                                                  fit_source = "no_such_source"),
+                 "Must have at least 1 rows"),
+    msg, fixed = TRUE)
+
+  # the Averaged assay has no fit source column: nothing to say there
+  expect_warning(hm <- pheatmap_qc(dt_average, normalization_type = "RV", fit_source = "no_such_source"), NA)
+  expect_s3_class(hm, "pheatmap")
+  # a fit source of the table gives no warning and a heatmap
+  expect_warning(
+    res <- pheatmap_with_anno_sa(dt_metrics, normalization_type = "RV", metric = "xc50", fit_source = "gDR"),
+    NA)
+  expect_named(res, c("data", "heatmap"))
+  expect_s3_class(res$heatmap, "pheatmap")
+
+  # one warning when the capped table is given as well: it holds the same fit sources
+  dt_capped <- gDRutils::cap_assay_infinities(conc_assay_dt = dt_average,
+                                              assay_dt = dt_metrics,
+                                              experiment_name = gDRutils::get_supported_experiments("sa"),
+                                              capping_fold = 5)
+  warns <- testthat::capture_warnings(
+    expect_error(pheatmap_with_anno_sa(dt_metrics, dt_metrics_capped = dt_capped, normalization_type = "RV",
+                                       metric = "xc50", fit_source = "no_such_source")))
+  expect_length(warns, 1L)
+  expect_match(warns, msg, fixed = TRUE)
+  expect_warning(
+    res <- pheatmap_with_anno_sa(dt_metrics, dt_metrics_capped = dt_capped, normalization_type = "RV",
+                                 metric = "xc50", fit_source = "gDR"),
+    NA)
+  expect_s3_class(res$heatmap, "pheatmap")
+
+  # the matrix of a second source holds its rows only, also with a capped table
+  dt_two <- add_second_fit_source(dt_metrics)
+  ec50_factor <- SECOND_SOURCE_FACTORS[["ec50"]]
+  expect_equal(prep_pheatmap_matrix(dt_two, "RV", "ec50", fit_source = "alt"),
+               prep_pheatmap_matrix(dt_metrics, "RV", "ec50") * ec50_factor)
+  expect_equal(prep_pheatmap_matrix(dt_two, "RV", "ec50"), prep_pheatmap_matrix(dt_metrics, "RV", "ec50"))
+  res_gdr <- pheatmap_with_anno_sa(dt_metrics, dt_metrics_capped = dt_metrics, normalization_type = "RV",
+                                   metric = "ec50")
+  expect_warning(
+    res_alt <- pheatmap_with_anno_sa(dt_two, dt_metrics_capped = dt_two, normalization_type = "RV",
+                                     metric = "ec50", fit_source = "alt"),
+    NA)
+  expect_equal(as.matrix(res_alt$data$matrix[, !"CellLineName"]),
+               as.matrix(res_gdr$data$matrix[, !"CellLineName"]) * ec50_factor)
+})

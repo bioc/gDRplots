@@ -801,3 +801,114 @@ test_that(".get_info_from_names works as expected", {
   expect_error(.get_info_from_names(f_n, normalization_type = "XX"),
                "Assertion on 'normalization_type' failed")
 })
+
+test_that("the PRISM entry points warn once about a fit source without rows", {
+  meta_data_path <- system.file("testdata/Model.csv", package = "gDRplots")
+  feat_data_path <- system.file("testdata", package = "gDRplots")
+  feature_sets <- "CRISPRGeneEffect"
+  msg <- "fit_source 'no_such_source' for normalization type 'RV'; the fit sources of the data are: 'gDR'"
+
+  # single-agent data: the Averaged assay has no fit source column, so the Metrics table gives the warning
+  mae <- gDRutils::get_synthetic_data("combo_matrix")
+  se <- mae[[gDRutils::get_supported_experiments("sa")]]
+  dt_metrics <- gDRutils::convert_se_assay_to_dt(se = se, assay_name = "Metrics")
+  dt_average <- gDRutils::convert_se_assay_to_dt(se = se, assay_name = "Averaged")
+  d_names <- c("drug_021", "drug_026")
+  warns <- testthat::capture_warnings(
+    expect_message(
+      res <- create_PRISM_plot_list_sa(drug_name_vec = d_names,
+                                       dt_metrics = dt_metrics,
+                                       dt_average = dt_average,
+                                       fit_source = "no_such_source",
+                                       meta_data_path = meta_data_path,
+                                       feat_data_path = feat_data_path,
+                                       feature_sets = feature_sets),
+      "There was no data for selected drugs."))
+  expect_length(warns, 1L)
+  expect_match(warns, msg, fixed = TRUE)
+  expect_length(res, 0L)
+
+  # several normalization types: one message that names them all
+  warns <- testthat::capture_warnings(
+    expect_message(
+      create_PRISM_plot_list_sa(drug_name_vec = d_names,
+                                dt_metrics = dt_metrics,
+                                normalization_type_vec = c("RV", "GR"),
+                                fit_source = "no_such_source",
+                                meta_data_path = meta_data_path,
+                                feat_data_path = feat_data_path,
+                                feature_sets = feature_sets),
+      "There was no data for selected drugs."))
+  expect_length(warns, 1L)
+  expect_match(warns, "for normalization type 'RV, GR'; the fit sources of the data are: 'gDR'", fixed = TRUE)
+
+  # no normalization type: no data and no warning, as before
+  expect_warning(
+    expect_message(
+      res <- create_PRISM_plot_list_sa(drug_name_vec = d_names,
+                                       dt_metrics = dt_metrics,
+                                       normalization_type_vec = character(0),
+                                       fit_source = "no_such_source",
+                                       meta_data_path = meta_data_path,
+                                       feat_data_path = feat_data_path,
+                                       feature_sets = feature_sets),
+      "There was no data for selected drugs."),
+    NA)
+  expect_length(res, 0L)
+
+  # a fit source of the table gives no warning and the plots
+  expect_warning(
+    res <- create_PRISM_plot_list_sa(drug_name_vec = d_names,
+                                     dt_metrics = dt_metrics,
+                                     dt_average = dt_average,
+                                     fit_source = "gDR",
+                                     meta_data_path = meta_data_path,
+                                     feat_data_path = feat_data_path,
+                                     feature_sets = feature_sets),
+    NA)
+  expect_named(res, c("ls_plot", "ls_assoc_data"))
+
+  # combination data
+  mae <- gDRutils::get_synthetic_data("combo_matrix")
+  se <- mae[[gDRutils::get_supported_experiments("combo")]]
+  dt_metrics_combo <- gDRutils::convert_se_assay_to_dt(se = se, assay_name = "Metrics")
+  warns <- testthat::capture_warnings(
+    expect_message(
+      res <- create_PRISM_plot_list_combo(drug1_name_vec = "drug_011",
+                                          drug2_name_vec = "drug_021",
+                                          dt_metrics = dt_metrics_combo,
+                                          fit_source = "no_such_source",
+                                          meta_data_path = meta_data_path,
+                                          feat_data_path = feat_data_path,
+                                          feature_sets = feature_sets),
+      "There was no data for selected drugs combination."))
+  expect_length(warns, 1L)
+  expect_match(warns, msg, fixed = TRUE)
+  expect_length(res, 0L)
+})
+
+test_that("the PRISM entry points reject a NULL fit source", {
+  meta_data_path <- system.file("testdata/Model.csv", package = "gDRplots")
+  feat_data_path <- system.file("testdata", package = "gDRplots")
+  feature_sets <- "CRISPRGeneEffect"
+  mae <- gDRutils::get_synthetic_data("combo_matrix")
+  dt_metrics <- gDRutils::convert_se_assay_to_dt(mae[[gDRutils::get_supported_experiments("sa")]], "Metrics")
+  dt_metrics_combo <- gDRutils::convert_se_assay_to_dt(mae[[gDRutils::get_supported_experiments("combo")]],
+                                                       "Metrics")
+
+  expect_error(create_PRISM_plot_list_sa(drug_name_vec = "drug_021",
+                                         dt_metrics = dt_metrics,
+                                         fit_source = NULL,
+                                         meta_data_path = meta_data_path,
+                                         feat_data_path = feat_data_path,
+                                         feature_sets = feature_sets),
+               "Assertion on 'fit_source' failed: Must be of type 'string'")
+  expect_error(create_PRISM_plot_list_combo(drug1_name_vec = "drug_011",
+                                            drug2_name_vec = "drug_021",
+                                            dt_metrics = dt_metrics_combo,
+                                            fit_source = NULL,
+                                            meta_data_path = meta_data_path,
+                                            feat_data_path = feat_data_path,
+                                            feature_sets = feature_sets),
+               "Assertion on 'fit_source' failed: Must be of type 'string'")
+})

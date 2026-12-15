@@ -176,7 +176,9 @@ plot_dose_response_sa <- function(dt_metrics,
   # filter data for normalization type
   filter_expr <- substitute(normalization_type == norm_type & fit_source == fit_src,
                             list(norm_type = normalization_type, fit_src = fit_source))
+  .warn_no_fit_source(dt_metrics, normalization_type, fit_source)
   dt_met_norm <- dt_metrics[eval(filter_expr)]
+  # the Averaged assay has no fit_source column: only its normalization type is filtered, no warning is needed for it
   dt_avg_norm <- dt_average[eval(filter_expr)]
 
   # filter data for selected main variable
@@ -395,7 +397,7 @@ plot_dose_response_sa_by_CLs <- function(dt_metrics,
   checkmate::assert_character(colors_vec, null.ok = TRUE)
   checkmate::assert_flag(plot_averaged_flag)
   checkmate::assert_flag(plot_fit_flag)
-  checkmate::assert_string(fit_source, null.ok = TRUE)
+  checkmate::assert_string(fit_source)
   unit_map <- .as_unit_map(conc_unit)
   checkmate::assert_string(experiment_type, null.ok = TRUE)
 
@@ -416,11 +418,13 @@ plot_dose_response_sa_by_CLs <- function(dt_metrics,
     cellline_name_vec <- cellline_name_vec[cellline_name_vec %in% available_cellline]
   }
 
+  .warn_no_fit_source(dt_metrics, normalization_type, fit_source)
   filter_expr <- substitute(
-    normalization_type == norm_type & fit_source == "gDR",
-    list(norm_type = normalization_type)
+    normalization_type == norm_type & fit_source == fit_src,
+    list(norm_type = normalization_type, fit_src = fit_source)
   )
   dt_metrics_filtered <- dt_metrics[eval(filter_expr)]
+  # the Averaged assay has no fit_source column: only its normalization type is filtered, no warning is needed for it
   dt_average_filtered <- if (!is.null(dt_average)) dt_average[eval(filter_expr)] else NULL
 
   plt_list <- list()
@@ -435,7 +439,8 @@ plot_dose_response_sa_by_CLs <- function(dt_metrics,
                             normalization_type = normalization_type,
                             colors_vec = colors_vec,
                             plot_averaged_flag = plot_averaged_flag,
-                            plot_fit_flag = plot_fit_flag)
+                            plot_fit_flag = plot_fit_flag,
+                            fit_source = fit_source)
   }
 
   # one drug on the concentration axis of each plot
@@ -491,7 +496,7 @@ plot_dose_response_sa_by_drugs <- function(dt_metrics,
   checkmate::assert_character(colors_vec, null.ok = TRUE)
   checkmate::assert_flag(plot_averaged_flag)
   checkmate::assert_flag(plot_fit_flag)
-  checkmate::assert_string(fit_source, null.ok = TRUE)
+  checkmate::assert_string(fit_source)
   unit_map <- .as_unit_map(conc_unit)
   checkmate::assert_string(experiment_type, null.ok = TRUE)
 
@@ -501,7 +506,9 @@ plot_dose_response_sa_by_drugs <- function(dt_metrics,
   # filter data for normalization_type and fit_source
   filter_expr <- substitute(normalization_type == norm_type & fit_source == fit_src,
                             list(norm_type = normalization_type, fit_src = fit_source))
+  .warn_no_fit_source(dt_metrics, normalization_type, fit_source)
   dt_metrics <- dt_metrics[eval(filter_expr)]
+  # the Averaged assay has no fit_source column: only its normalization type is filtered, no warning is needed for it
   dt_average <- dt_average[eval(filter_expr)]
 
   available_cellline <- unique(dt_metrics[[cellline_name]])
@@ -530,7 +537,8 @@ plot_dose_response_sa_by_drugs <- function(dt_metrics,
                             normalization_type = normalization_type,
                             colors_vec = colors_vec,
                             plot_averaged_flag = plot_averaged_flag,
-                            plot_fit_flag = plot_fit_flag)
+                            plot_fit_flag = plot_fit_flag,
+                            fit_source = fit_source)
   }
 
   # the drugs of each plot on its concentration axis: the drugs that the cell line has
@@ -614,7 +622,9 @@ plot_dose_response_sa_qc <- function(dt_metrics,
   # filter data for normalization_type and fit_source
   filter_expr <- substitute(normalization_type == norm_type & fit_source == fit_src,
                             list(norm_type = normalization_type, fit_src = fit_source))
+  .warn_no_fit_source(dt_metrics, normalization_type, fit_source)
   dt_metrics <- dt_metrics[eval(filter_expr)]
+  # the Averaged assay has no fit_source column: only its normalization type is filtered, no warning is needed for it
   dt_average <- dt_average[eval(filter_expr)]
 
   # filter data for min required data
@@ -767,7 +777,9 @@ plot_dose_response_sa_qc_panel <- function(dt_metrics,
   # filter data for normalization_type and fit_source
   filter_expr <- substitute(normalization_type == norm_type & fit_source == fit_src,
                             list(norm_type = normalization_type, fit_src = fit_source))
+  .warn_no_fit_source(dt_metrics, normalization_type, fit_source)
   dt_metrics <- dt_metrics[eval(filter_expr)]
+  # the Averaged assay has no fit_source column: only its normalization type is filtered, no warning is needed for it
   dt_average <- dt_average[eval(filter_expr)]
 
   available_drugs <- unique(dt_metrics[get(cellline_name) %in% cl_name, ][[drug_name]])
