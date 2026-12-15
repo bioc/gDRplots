@@ -413,7 +413,7 @@ test_that("plot_dose_response_combo labels each axis with the unit of its own dr
   # the label of the response
   expect_identical(plot_dose_response_combo(dt_average, drugs[1], drugs[2], cl_name, experiment_type = "combo",
                                             normalization_type = "RV")[["labels"]][["y"]],
-                   "Relative Viability")
+                   registry_label("combination", "RV"))
   expect_identical(plot_dose_response_combo(dt_average, drugs[1], drugs[2], cl_name,
                                             experiment_type = "no-such-type")[["labels"]][["y"]],
                    "GR")
@@ -443,7 +443,7 @@ test_that("plot_dose_response_combo_panel labels the shared axis and the legend 
   plt <- plot_dose_response_combo_panel(dt_average, cl_name, d_names, conc_unit = "nM", experiment_type = "combo")
   expect_identical(plt[["labels"]][["x"]], unit_x("nM"))
   expect_identical(plt[["labels"]][["colour"]], unit_color("nM"))
-  expect_identical(plt[["labels"]][["y"]], "GR value")
+  expect_identical(plt[["labels"]][["y"]], registry_label("combination", "GR"))
 
   # the drugs on the x-axes are in nM, the co-treatment drugs in pM
   units <- stats::setNames(c(rep("nM", length(ids_x)), rep("pM", length(ids_co))), c(ids_x, ids_co))

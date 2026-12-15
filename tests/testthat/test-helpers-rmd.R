@@ -335,14 +335,39 @@ test_that("prep_nested_plot_chunk titles the normalization types from the experi
   expect_identical(headers(prep_nested_plot_chunk(plotlist, "chunk")), report_titles)
   expect_identical(headers(prep_nested_plot_chunk(plotlist, "chunk", experiment_type = NULL)), report_titles)
 
-  # the titles that the experiment type declares, and the old ones for what it does not declare
+  # the titles that a built-in experiment type declares in the registry, and the old ones for what it does
+  # not declare
+  registry_titles <- function(experiment_type) {
+    paste("####", c(registry_label(experiment_type, "RV", "Relative Viability"),
+                    registry_label(experiment_type, "GR", "GR Value"),
+                    registry_label(experiment_type, "NGR", "NGR")))
+  }
   expect_identical(headers(prep_nested_plot_chunk(plotlist, "chunk", experiment_type = "single-agent")),
-                   c("#### Relative Viability", "#### GR value", "#### NGR"))
+                   registry_titles("single-agent"))
   expect_identical(headers(prep_nested_plot_chunk(plotlist, "chunk", experiment_type = "time-course")),
-                   c("#### Relative Viability", "#### GR Value", "#### Normalized growth rate"))
+                   registry_titles("time-course"))
   expect_identical(headers(prep_nested_plot_chunk(plotlist, "chunk", experiment_type = "no-such-type")),
                    report_titles)
   expect_error(prep_nested_plot_chunk(plotlist, "chunk", experiment_type = 1), "experiment_type")
+
+  # a type that declares some of the ids: its labels, and the old titles for the others
+  gDRutils::with_experiment_types({
+    gDRutils::register_fit_profile("gdrplots-test-part", slicing_cols = "normalization_type",
+                                   slicing_values = c("RV", "NGR"), input_assay = "Averaged")
+    gDRutils::register_experiment_type(
+      name = "gdrplots-test-part", key = "gdrplotspart", nested_roles = "concentration",
+      assays = list(normalized = "Normalized", averaged = "Averaged", metrics = "Metrics"),
+      fit_profiles = "gdrplots-test-part",
+      normalizations = list(
+        list(id = "RV", label = "Viability (relative)", description = "Test", requires = character(0),
+             direction = "lower_is_stronger", unit = "dimensionless"),
+        list(id = "NGR", label = "Normalized growth rate", description = "Test", requires = character(0),
+             direction = "lower_is_stronger", unit = "dimensionless")
+      )
+    )
+    expect_identical(headers(prep_nested_plot_chunk(plotlist, "chunk", experiment_type = "gdrplots-test-part")),
+                     c("#### Viability (relative)", "#### GR Value", "#### Normalized growth rate"))
+  })
 
   # a label is data: it is escaped like the names
   gDRutils::with_experiment_types({

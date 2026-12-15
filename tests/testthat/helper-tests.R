@@ -40,3 +40,20 @@ get_layer_data <- function(plt, geom = NULL) {
   }
   layer_data
 }
+
+# The label that the registry of the experiment types declares for a normalization type.
+# The tests of the labels read the label of a built-in experiment type here, not from a string typed in the
+# test: the registry is the contract, and a version of gDRutils can declare other labels or other ids.
+# Arguments: experiment_type, string with the name or the key of an experiment type;
+#   normalization_type, string with the id of the normalization;
+#   fallback, string returned when the type does not declare the id (the id itself by default).
+# Returns: the string label.
+registry_label <- function(experiment_type, normalization_type, fallback = normalization_type) {
+  checkmate::assert_string(experiment_type)
+  checkmate::assert_string(normalization_type)
+  checkmate::assert_string(fallback)
+  declared <- gDRutils::get_experiment_type(experiment_type)[["normalizations"]]
+  ids <- vapply(declared, function(entry) as.character(entry[["id"]])[1L], character(1))
+  hit <- match(normalization_type, ids)
+  if (is.na(hit)) fallback else declared[[hit]][["label"]]
+}

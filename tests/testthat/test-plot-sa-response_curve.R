@@ -847,9 +847,10 @@ test_that("plot_dose_response_sa labels the response axis with the label of the 
 
   expect_identical(call_plot()[["labels"]][["y"]], "GR")
   expect_identical(call_plot(normalization_type = "RV")[["labels"]][["y"]], "RV")
-  expect_identical(call_plot(experiment_type = "single-agent")[["labels"]][["y"]], "GR value")
+  expect_identical(call_plot(experiment_type = "single-agent")[["labels"]][["y"]],
+                   registry_label("single-agent", "GR"))
   expect_identical(call_plot(experiment_type = "sa", normalization_type = "RV")[["labels"]][["y"]],
-                   "Relative Viability")
+                   registry_label("single-agent", "RV"))
   # a type that is not known has no label to give
   expect_identical(call_plot(experiment_type = "no-such-type")[["labels"]][["y"]], "GR")
   # the axes are not changed by the label
@@ -860,7 +861,7 @@ test_that("plot_dose_response_sa labels an empty plot too", {
   dt <- sa_label_tables()
   plt <- plot_dose_response_sa(dt$metrics, dt$average, selection_name = "no_such_drug",
                                group_var = "CellLineName", conc_unit = "nM", experiment_type = "sa")
-  expect_identical(plt[["labels"]][["y"]], "GR value")
+  expect_identical(plt[["labels"]][["y"]], registry_label("single-agent", "GR"))
   expect_identical(plt[["labels"]][["x"]], sa_label_unit("nM"))
 })
 
@@ -885,7 +886,8 @@ test_that("the by-drug and by-cell-line wrappers label every plot with the unit 
   expect_identical(by_cls[[drugs[1]]][["labels"]][["x"]], sa_label_unit("nM"))
   expect_identical(by_cls[[drugs[2]]][["labels"]][["x"]], sa_label_micromolar)
   expect_identical(by_cls[[drugs[3]]][["labels"]][["x"]], sa_label_unit("pM"))
-  expect_true(all(vapply(by_cls, function(plt) identical(plt[["labels"]][["y"]], "Relative Viability"), logical(1))))
+  expect_true(all(vapply(by_cls, function(plt) identical(plt[["labels"]][["y"]], registry_label("single-agent", "RV")),
+                         logical(1))))
   # the title and the data of the plots are the ones of the plot function
   expect_match(by_cls[[drugs[1]]][["labels"]][["title"]], drugs[1], fixed = TRUE)
   by_cls_plain <- plot_dose_response_sa_by_CLs(dt$metrics, dt$average, cellline_name_vec = cls,
@@ -900,7 +902,8 @@ test_that("the by-drug and by-cell-line wrappers label every plot with the unit 
   expect_true(all(vapply(by_drugs, function(plt) {
     identical(plt[["labels"]][["x"]], sa_label_unit(paste0("nM, \U00B5M, pM")))
   }, logical(1))))
-  expect_true(all(vapply(by_drugs, function(plt) identical(plt[["labels"]][["y"]], "GR value"), logical(1))))
+  gr_label <- registry_label("single-agent", "GR")
+  expect_true(all(vapply(by_drugs, function(plt) identical(plt[["labels"]][["y"]], gr_label), logical(1))))
   by_drugs_nm <- plot_dose_response_sa_by_drugs(dt$metrics, dt$average, cellline_name_vec = cls,
                                                 drug_name_vec = drugs, conc_unit = "nM")
   expect_true(all(vapply(by_drugs_nm, function(plt) identical(plt[["labels"]][["x"]], sa_label_unit("nM")),
@@ -925,7 +928,7 @@ test_that("the quality control curves are labelled with the unit of the drug and
   plt <- plot_dose_response_sa_qc(dt$metrics, dt$average, cl_name = cl, d_name = drugs[2], normalization_type = "RV",
                                   conc_unit = units, experiment_type = "sa")
   expect_identical(plt[["labels"]][["x"]], sa_label_unit("pM"))
-  expect_identical(plt[["labels"]][["y"]], "Relative Viability")
+  expect_identical(plt[["labels"]][["y"]], registry_label("single-agent", "RV"))
 
   # the plot without data for the pair has the labels too
   dt_met_lack <- dt$metrics[!(CellLineName == cl & DrugName == drugs[1])]
@@ -934,7 +937,7 @@ test_that("the quality control curves are labelled with the unit of the drug and
                                   experiment_type = "sa")
   expect_length(plt[["layers"]], 0)
   expect_identical(plt[["labels"]][["x"]], sa_label_unit("nM"))
-  expect_identical(plt[["labels"]][["y"]], "GR value")
+  expect_identical(plt[["labels"]][["y"]], registry_label("single-agent", "GR"))
 
   # the facets of the panel share the axis, so it has the units of all of its drugs
   panel <- plot_dose_response_sa_qc_panel(dt$metrics, dt$average, cl_name = cl, d_names = drugs)
@@ -943,7 +946,7 @@ test_that("the quality control curves are labelled with the unit of the drug and
   panel <- plot_dose_response_sa_qc_panel(dt$metrics, dt$average, cl_name = cl, d_names = drugs,
                                           conc_unit = units, experiment_type = "single-agent")
   expect_identical(panel[["labels"]][["x"]], sa_label_unit("nM, pM"))
-  expect_identical(panel[["labels"]][["y"]], "GR value")
+  expect_identical(panel[["labels"]][["y"]], registry_label("single-agent", "GR"))
   panel <- plot_dose_response_sa_qc_panel(dt$metrics, dt$average, cl_name = cl, d_names = drugs[2],
                                           conc_unit = units)
   expect_identical(panel[["labels"]][["x"]], sa_label_unit("pM"))

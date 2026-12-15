@@ -50,3 +50,24 @@ test_that("get_layer_data returns the data of each layer, or of the layers of so
   expect_error(get_layer_data("plot"), "Assertion on 'plt' failed")
   expect_error(get_layer_data(plt, 1), "Assertion on 'geom' failed")
 })
+
+test_that("registry_label reads the label of a normalization from the registry of the experiment types", {
+  gDRutils::with_experiment_types({
+    gDRutils::register_fit_profile("gdrplots-test-helper", slicing_cols = "normalization_type",
+                                   slicing_values = "EI", input_assay = "Averaged")
+    gDRutils::register_experiment_type(
+      name = "gdrplots-test-helper", key = "gdrplotshelper", nested_roles = "concentration",
+      assays = list(normalized = "Normalized", averaged = "Averaged", metrics = "Metrics"),
+      fit_profiles = "gdrplots-test-helper",
+      normalizations = list(list(id = "EI", label = "Enzyme inhibition", description = "Test",
+                                 requires = character(0), direction = "higher_is_stronger", unit = "percent"))
+    )
+    expect_identical(registry_label("gdrplots-test-helper", "EI"), "Enzyme inhibition")
+    expect_identical(registry_label("gdrplotshelper", "EI"), "Enzyme inhibition")
+    # an id that the type does not declare: the id, or the fallback
+    expect_identical(registry_label("gdrplots-test-helper", "RV"), "RV")
+    expect_identical(registry_label("gdrplots-test-helper", "RV", "other"), "other")
+  })
+  expect_error(registry_label("no-such-type", "RV"))
+  expect_error(registry_label("single-agent", c("RV", "GR")), "normalization_type")
+})

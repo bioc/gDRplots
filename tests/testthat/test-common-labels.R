@@ -97,15 +97,19 @@ test_that(".normalization_label reads the label of the experiment type, and fall
   expect_identical(.normalization_label("GR"), "GR")
   expect_identical(.normalization_label("RV", NULL), "RV")
 
-  # the labels of the built-in types, by name and by key
-  expect_identical(.normalization_label("RV", "single-agent"), "Relative Viability")
-  expect_identical(.normalization_label("GR", "single-agent"), "GR value")
-  expect_identical(.normalization_label("GR", "sa"), "GR value")
-  expect_identical(.normalization_label("GR", "combination"), "GR value")
-  expect_identical(.normalization_label("NGR", "time-course"), "Normalized growth rate")
+  # the labels of the built-in types, by name and by key, are the ones that the registry declares (the
+  # registry is the contract, not a string: gDRutils can declare other labels, or other ids for a type)
+  expect_identical(.normalization_label("RV", "single-agent"), registry_label("single-agent", "RV"))
+  expect_identical(.normalization_label("GR", "single-agent"), registry_label("single-agent", "GR"))
+  expect_identical(.normalization_label("GR", "sa"), registry_label("single-agent", "GR"))
+  expect_identical(.normalization_label("GR", "combination"), registry_label("combination", "GR"))
+  expect_identical(.normalization_label("RV", "time-course"), registry_label("time-course", "RV"))
+  expect_identical(.normalization_label("GR", "time-course"), registry_label("time-course", "GR"))
+  # an id that a type does not declare keeps the id, whichever ids the registry declares for the type
+  expect_identical(.normalization_label("NGR", "single-agent"), registry_label("single-agent", "NGR"))
+  expect_identical(.normalization_label("NGR", "time-course"), registry_label("time-course", "NGR"))
 
-  # an id that the type does not declare, a type that is not known
-  expect_identical(.normalization_label("NGR", "single-agent"), "NGR")
+  # a type that is not known
   expect_identical(.normalization_label("GR", "no-such-type"), "GR")
   expect_identical(.normalization_label("GR", "no-such-type", fallback = "x"), "x")
 })
@@ -130,13 +134,42 @@ test_that(".normalization_label reads the label of a registered type", {
   expect_identical(.normalization_label("EI", "gdrplots-test-ei"), "EI")
 })
 
+test_that(".normalization_label and .normalization_title fall back for the ids that a type does not declare", {
+  gDRutils::with_experiment_types({
+    gDRutils::register_fit_profile("gdrplots-test-part", slicing_cols = "normalization_type",
+                                   slicing_values = c("RV", "NGR"), input_assay = "Averaged")
+    gDRutils::register_experiment_type(
+      name = "gdrplots-test-part", key = "gdrplotspart", nested_roles = "concentration",
+      assays = list(normalized = "Normalized", averaged = "Averaged", metrics = "Metrics"),
+      fit_profiles = "gdrplots-test-part",
+      normalizations = list(
+        list(id = "RV", label = "Viability (relative)", description = "Test", requires = character(0),
+             direction = "lower_is_stronger", unit = "dimensionless"),
+        list(id = "NGR", label = "Normalized growth rate", description = "Test", requires = character(0),
+             direction = "lower_is_stronger", unit = "dimensionless")
+      )
+    )
+    expect_identical(.normalization_label("RV", "gdrplots-test-part"), "Viability (relative)")
+    expect_identical(.normalization_label("NGR", "gdrplots-test-part"), "Normalized growth rate")
+    # GR is not declared: the id, or the title that the report always had
+    expect_identical(.normalization_label("GR", "gdrplots-test-part"), "GR")
+    expect_identical(.normalization_title("GR", "gdrplots-test-part"), "GR Value")
+    expect_identical(.normalization_title("NGR", "gdrplots-test-part"), "Normalized growth rate")
+  })
+})
+
 test_that(".normalization_title keeps the titles of the report without a type", {
   expect_identical(.normalization_title("RV"), "Relative Viability")
   expect_identical(.normalization_title("GR"), "GR Value")
   expect_identical(.normalization_title("NGR"), "NGR")
-  expect_identical(.normalization_title("GR", "single-agent"), "GR value")
-  expect_identical(.normalization_title("RV", "single-agent"), "Relative Viability")
   expect_identical(.normalization_title("GR", "no-such-type"), "GR Value")
+
+  # with a type, the title is the label of the registry, and the title without a type for an id that the type
+  # does not declare
+  expect_identical(.normalization_title("GR", "single-agent"), registry_label("single-agent", "GR", "GR Value"))
+  expect_identical(.normalization_title("RV", "single-agent"),
+                   registry_label("single-agent", "RV", "Relative Viability"))
+  expect_identical(.normalization_title("NGR", "single-agent"), registry_label("single-agent", "NGR"))
 })
 
 test_that(".conc_axis_ticks keeps the decades the axis always had and adds the ones that the data reach", {

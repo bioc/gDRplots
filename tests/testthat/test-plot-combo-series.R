@@ -172,7 +172,8 @@ test_that("plot_dose_response_combo_series labels the axis and the legend with t
   expect_identical(legend_title(plt), micromolar("drug_026"))
 
   # the label of the response
-  expect_identical(call_plot(experiment_type = "combination")[[1]][["labels"]][["y"]], "Relative Viability")
+  expect_identical(call_plot(experiment_type = "combination")[[1]][["labels"]][["y"]],
+                   registry_label("combination", "RV"))
   expect_identical(call_plot(experiment_type = "no-such-type")[[1]][["labels"]][["y"]], "RV")
   expect_error(call_plot(conc_unit = "furlong"), "unknown concentration unit")
 })
