@@ -109,6 +109,7 @@ plot_boxplot_metric_sa <- function(
   # filter data for normalization type
   filter_expr <- substitute(normalization_type == norm_type & fit_source == fit_src,
                             list(norm_type = normalization_type, fit_src = fit_source))
+  .warn_no_fit_source(dt_metrics, normalization_type, fit_source)
   dt_met <- dt_metrics[eval(filter_expr)]
   dt_met <- dt_met[, c(group_var, point_var, col_var, metric), with = FALSE]
 
@@ -517,6 +518,7 @@ plot_boxplot_metric_sa_by_grp <- function(
   # filter data for normalization type
   filter_expr <- substitute(normalization_type == norm_type & fit_source == fit_src,
                             list(norm_type = normalization_type, fit_src = fit_source))
+  .warn_no_fit_source(dt_metrics, normalization_type, fit_source)
   dt_met <- dt_metrics[eval(filter_expr)]
   # filter by selection
   dt_met <- dt_met[get(selection_var) == selection_name, ]
@@ -755,6 +757,7 @@ plot_boxplot_metric_combo <- function(
   # filter data for normalization type
   filter_expr <- substitute(normalization_type == norm_type & fit_source == fit_src,
                             list(norm_type = normalization_type, fit_src = fit_source))
+  .warn_no_fit_source(dt_scores, normalization_type, fit_source)
   dt_sco_norm <- dt_scores[eval(filter_expr)]
 
   dt_sco <- dt_sco_norm[, c(cellline_name, drug_name, drug_name_2, col_var, metric), with = FALSE]
@@ -1145,6 +1148,7 @@ plot_boxplot_metric_combo_by_grp <- function(
   # filter data for normalization type
   filter_expr <- substitute(normalization_type == norm_type & fit_source == fit_src,
                             list(norm_type = normalization_type, fit_src = fit_source))
+  .warn_no_fit_source(dt_scores, normalization_type, fit_source)
   dt_sco <- dt_scores[eval(filter_expr)]
   # filter by selection
   if (selection_var == cellline_name) {

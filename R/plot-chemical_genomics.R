@@ -161,6 +161,8 @@ analyze_cgs <- function(dt_metrics,
 #' @param metrics A character vector of metrics to compare: "x_mean", "x_AOC_range", "xc50",
 #'   "ec50", "x_max". \code{xc50} is compared on the log10 scale.
 #' @param normalization_type A string, "RV" or "GR".
+#' @param fit_source A string with the source of the fits to compare; a table without a
+#'   \code{fit_source} column is used as it is.
 #'
 #' @return A list of one element, named \code{"<condition1> vs. <condition2>"}, with \code{fgsea},
 #'   \code{metrics_diff} and \code{moa_list} as returned by \code{\link{analyze_cgs}}, so
@@ -178,7 +180,8 @@ analyze_cgs_conditions <- function(dt_metrics,
                                    condition1,
                                    condition2,
                                    metrics = "x_mean",
-                                   normalization_type = "RV") {
+                                   normalization_type = "RV",
+                                   fit_source = "gDR") {
 
   drug_moa <- gDRutils::get_env_identifiers("drug_moa")
   drug_name <- gDRutils::get_env_identifiers("drug_name")
@@ -190,6 +193,7 @@ analyze_cgs_conditions <- function(dt_metrics,
   checkmate::assert_subset(metrics, choices = c("x_mean", "x_AOC_range", "xc50", "ec50", "x_max"), empty.ok = FALSE)
   checkmate::assert_true(all(c(metrics, "cotrt_value", cellline, drug_name, drug_moa) %in% names(dt_metrics)))
   checkmate::assert_choice(normalization_type, choices = c("GR", "RV"))
+  checkmate::assert_string(fit_source)
   for (cond in list(condition1, condition2)) {
     checkmate::assert_list(cond, names = "unique")
     checkmate::assert_names(names(cond), permutation.of = c("cell_line", "cotrt_value"))
@@ -198,12 +202,13 @@ analyze_cgs_conditions <- function(dt_metrics,
   }
 
   # computed outside `[` so that the column names do not shadow the arguments
+  .warn_no_fit_source(dt_metrics, normalization_type, fit_source)
   keep <- dt_metrics[[norm_col]] == normalization_type &
     !dt_metrics[[drug_moa]] %in% c("unknown", "Unknown")
-  dt <- dt_metrics[keep]
-  if ("fit_source" %in% names(dt)) {
-    dt <- dt[dt$fit_source == "gDR"]
+  if ("fit_source" %in% names(dt_metrics)) {
+    keep <- keep & dt_metrics[["fit_source"]] == fit_source
   }
+  dt <- dt_metrics[keep]
   # non-finite xc50 values are left out per metric by .cgs_fgsea(), so other metrics keep those drugs
   if ("xc50" %in% metrics) {
     dt$xc50 <- log10(dt$xc50)

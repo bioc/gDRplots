@@ -196,3 +196,127 @@ test_that(".table_to_ggplot works as expected", {
   expect_error(gDRplots:::.table_to_ggplot("not a dt"),
                "Assertion on 'dt' failed")
 })
+
+test_that("plot_var_stat_qc and plot_fitting_acc plot the rows of one fit source", {
+  mae <- gDRutils::get_synthetic_data("small")
+  se <- mae[[gDRutils::get_supported_experiments("sa")]]
+  dt_gdr <- gDRutils::convert_se_assay_to_dt(se, "Metrics")
+  dt_metrics <- add_second_fit_source(dt_gdr)
+  cl_name <- dt_gdr[["CellLineName"]][1]
+  n_drugs <- NROW(unique(dt_gdr[CellLineName == cl_name & normalization_type == "RV", DrugName]))
+
+  # default fit_source
+  stat_gdr <- plot_var_stat_qc(dt_metrics, cl_name, normalization_type = "RV")
+  expect_equal(NROW(stat_gdr$data), n_drugs)
+  expect_identical(unique(stat_gdr$data$fit_source), "gDR")
+  expect_equal(get_layer_data(stat_gdr),
+               get_layer_data(plot_var_stat_qc(dt_gdr, cl_name, normalization_type = "RV")))
+  # the data of the plot of plot_fitting_acc() holds the cells of its table, one row per drug and column
+  acc_gdr <- plot_fitting_acc(dt_metrics, cl_name, normalization_type = "RV")
+  expect_equal(NROW(acc_gdr$data), (n_drugs + 1) * 3)
+  expect_equal(acc_gdr$data, plot_fitting_acc(dt_gdr, cl_name, normalization_type = "RV")$data)
+
+  # the other source has its own statistics
+  stat_alt <- plot_var_stat_qc(dt_metrics, cl_name, normalization_type = "RV", fit_source = "alt")
+  expect_equal(NROW(stat_alt$data), n_drugs)
+  expect_identical(unique(stat_alt$data$fit_source), "alt")
+  expect_equal(stat_alt$data$r2, stat_gdr$data$r2 * SECOND_SOURCE_FACTORS[["r2"]])
+  dt_alt <- data.table::copy(dt_metrics[fit_source == "alt"])[, fit_source := "gDR"]
+  acc_alt <- plot_fitting_acc(dt_metrics, cl_name, normalization_type = "RV", fit_source = "alt")
+  expect_equal(acc_alt$data, plot_fitting_acc(dt_alt, cl_name, normalization_type = "RV")$data)
+  expect_false(isTRUE(all.equal(acc_alt$data, acc_gdr$data)))
+
+  # a fit source of the table gives no warning
+  expect_warning(plt <- plot_var_stat_qc(dt_metrics, cl_name, normalization_type = "RV", fit_source = "alt"), NA)
+  expect_s3_class(plt, "ggplot")
+  expect_warning(plt <- plot_fitting_acc(dt_metrics, cl_name, normalization_type = "RV", fit_source = "alt"), NA)
+  expect_s3_class(plt, "patchwork")
+
+  expect_error(plot_var_stat_qc(dt_metrics, cl_name, fit_source = 1),
+               "Assertion on 'fit_source' failed: Must be of type 'string'")
+  expect_error(plot_fitting_acc(dt_metrics, cl_name, fit_source = NULL),
+               "Assertion on 'fit_source' failed: Must be of type 'string'")
+})
+
+test_that("plot_var_stat_qc and plot_fitting_acc warn once about a fit source without rows", {
+  mae <- gDRutils::get_synthetic_data("small")
+  se <- mae[[gDRutils::get_supported_experiments("sa")]]
+  dt_metrics <- add_second_fit_source(gDRutils::convert_se_assay_to_dt(se, "Metrics"))
+  cl_name <- dt_metrics[["CellLineName"]][1]
+  msg <- "fit_source 'no_such_source' for normalization type 'RV'; the fit sources of the data are: 'gDR', 'alt'"
+
+  # plot_var_stat_qc returns a plot without data
+  warns <- testthat::capture_warnings(
+    plt <- plot_var_stat_qc(dt_metrics, cl_name, normalization_type = "RV", fit_source = "no_such_source"))
+  expect_length(warns, 1L)
+  expect_match(warns, msg, fixed = TRUE)
+  expect_s3_class(plt, "ggplot")
+  expect_equal(NROW(plt$data), 0L)
+
+  # plot_fitting_acc raises the same warning once for both panels and returns an empty plot
+  warns <- testthat::capture_warnings(
+    plt <- plot_fitting_acc(dt_metrics, cl_name, normalization_type = "RV", fit_source = "no_such_source"))
+  expect_length(warns, 1L)
+  expect_match(warns, msg, fixed = TRUE)
+  expect_s3_class(plt, "ggplot")
+  expect_length(ggplot2::ggplot_build(plt)[["data"]][[1]], 0)
+
+  # the check of missing data is made on the rows of the fit source: r2 is missing for one source only
+  dt_na <- data.table::copy(dt_metrics)
+  dt_na[fit_source == "alt" & CellLineName == cl_name, r2 := NA_real_]
+  expect_warning(plt <- plot_fitting_acc(dt_na, cl_name, normalization_type = "RV"), NA)
+  expect_s3_class(plt, "patchwork")
+  expect_warning(
+    plt <- plot_fitting_acc(dt_na, cl_name, normalization_type = "RV", fit_source = "alt"),
+    sprintf("Missing data for %s in RV normalization type.", cl_name), fixed = TRUE)
+  expect_length(ggplot2::ggplot_build(plt)[["data"]][[1]], 0)
+})
+
+test_that("plot_var_stat_qc and plot_fitting_acc use a table without a fit_source column as it is", {
+  mae <- gDRutils::get_synthetic_data("small")
+  se <- mae[[gDRutils::get_supported_experiments("sa")]]
+  dt_gdr <- gDRutils::convert_se_assay_to_dt(se, "Metrics")
+  dt_no_source <- data.table::copy(dt_gdr)[, fit_source := NULL]
+  cl_name <- dt_gdr[["CellLineName"]][1]
+
+  expect_warning(stat <- plot_var_stat_qc(dt_no_source, cl_name, normalization_type = "RV"), NA)
+  expect_equal(get_layer_data(stat), get_layer_data(plot_var_stat_qc(dt_gdr, cl_name, normalization_type = "RV")))
+  expect_warning(acc <- plot_fitting_acc(dt_no_source, cl_name, normalization_type = "RV"), NA)
+  expect_equal(acc$data, plot_fitting_acc(dt_gdr, cl_name, normalization_type = "RV")$data)
+  # whatever source is asked for: there is none to select from
+  expect_warning(stat_other <- plot_var_stat_qc(dt_no_source, cl_name, normalization_type = "RV",
+                                                fit_source = "other"), NA)
+  expect_equal(get_layer_data(stat_other), get_layer_data(stat))
+})
+
+test_that("plot_var_stat_qc and plot_fitting_acc of a table with only the default fit source plot its rows", {
+  mae <- gDRutils::get_synthetic_data("small")
+  se <- mae[[gDRutils::get_supported_experiments("sa")]]
+  dt_gdr <- gDRutils::convert_se_assay_to_dt(se, "Metrics")
+  expect_identical(unique(dt_gdr[["fit_source"]]), "gDR")
+  cl_name <- dt_gdr[["CellLineName"]][1]
+  cl_clid <- unique(dt_gdr[CellLineName == cl_name, clid])
+  rows <- dt_gdr[CellLineName == cl_name & normalization_type == "GR"]
+  format_cells <- function(x) {
+    x <- as.character(if (is.numeric(x)) round(x, 3) else x)
+    ifelse(is.na(x), "", x)
+  }
+
+  # the call with the default arguments plots every row of the cell line and the normalization type
+  stat <- plot_var_stat_qc(dt_gdr, cl_name)
+  expect_equal(stat$data, rows)
+  expect_identical(stat$labels$title, sprintf("%s (%s)", cl_name, cl_clid))
+  expect_identical(stat$labels$y, "r2 for GR")
+  expect_length(stat$layers, 4L)
+  expect_equal(get_layer_data(stat, geom = "GeomPoint")[[1]][["y"]], rows[["r2"]])
+  expect_equal(get_layer_data(stat, geom = "GeomSegment")[[1]][["yend"]], rows[["r2"]])
+  expect_equal(plot_var_stat_qc(dt_gdr, cl_name, metric = "rss", normalization_type = "RV")$data,
+               dt_gdr[CellLineName == cl_name & normalization_type == "RV"])
+
+  # and the table of the panel holds the r2 and the rss of these rows, in the order of the rss
+  acc <- plot_fitting_acc(dt_gdr, cl_name)
+  tab <- rows[order(rss), list(DrugName, r2, rss)]
+  expect_identical(acc$data$label,
+                   c("DrugName", format_cells(tab[["DrugName"]]), "r2", format_cells(tab[["r2"]]),
+                     "rss", format_cells(tab[["rss"]])))
+})

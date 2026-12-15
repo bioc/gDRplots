@@ -205,3 +205,53 @@ round_to_unique_string <- function(num_vec,
   # final
   return(final_char_vec)
 }
+
+#' Warn when no row has the requested fit source
+#'
+#' The plotting functions keep the rows of the requested normalization types and fit source.
+#' When the table has rows of the normalization types but none of the fit source, this helper
+#' raises a warning that names the requested fit source and the fit sources of the table.
+#' It does nothing for a \code{NULL} fit source, for a table without a \code{normalization_type}
+#' or \code{fit_source} column (for example the \code{Averaged} assay), and for a table without
+#' rows of the normalization types.
+#'
+#' @param dt data.table with the rows to be filtered
+#' @param normalization_type character vector with the normalization types to be kept
+#' @param fit_source string with the fit source to be kept, or \code{NULL}
+#'
+#' @return \code{NULL}, invisibly; the function is called for the warning.
+#'
+#' @examples
+#' dt <- data.table::data.table(
+#'   normalization_type = c("RV", "RV", "GR"),
+#'   fit_source = c("gDR", "alt", "gDR")
+#' )
+#' # a fit source of the table: no warning
+#' gDRplots:::.warn_no_fit_source(dt, "RV", "alt")
+#' # a fit source without rows: a warning that names the fit sources of the table
+#' tryCatch(
+#'   gDRplots:::.warn_no_fit_source(dt, "RV", "other"),
+#'   warning = function(w) conditionMessage(w)
+#' )
+#'
+#' @keywords internal
+.warn_no_fit_source <- function(dt, normalization_type, fit_source) {
+  checkmate::assert_data_table(dt)
+  checkmate::assert_character(normalization_type)
+  checkmate::assert_string(fit_source, null.ok = TRUE)
+  if (is.null(fit_source) || !all(c("normalization_type", "fit_source") %in% names(dt))) {
+    return(invisible(NULL))
+  }
+  in_norm <- dt[["normalization_type"]] %in% normalization_type
+  sources <- unique(as.character(dt[["fit_source"]][in_norm]))
+  if (length(sources) == 0L || fit_source %in% sources) {
+    return(invisible(NULL))
+  }
+  warning(
+    sprintf("No rows with fit_source '%s' for normalization type '%s'; the fit sources of the data are: %s",
+            fit_source, toString(normalization_type),
+            toString(ifelse(is.na(sources), "NA", sprintf("'%s'", sources)))),
+    call. = FALSE
+  )
+  invisible(NULL)
+}

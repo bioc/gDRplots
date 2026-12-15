@@ -8,6 +8,7 @@
 #' @param normalization_type string with normalization_types to be selected
 #'                           one of: "GR" ("GRvalue") or "RV" ("RelativeViability")
 #' @param with_table logical whether table with metric values should be shown next to the plot
+#' @param fit_source string source name for metrics
 #'
 #' @return \code{ggplot} object containing lollipop plot with stat value for each drug
 #'
@@ -41,12 +42,11 @@ plot_var_stat_qc <- function(dt_assay,
                              cl_name,
                              metric = "r2",
                              normalization_type = "GR",
-                             with_table = FALSE) {
+                             with_table = FALSE,
+                             fit_source = "gDR") {
 
   cellline_name <- gDRutils::get_env_identifiers("cellline_name")
   clid <- gDRutils::get_env_identifiers("cellline")
-  drug_name <- gDRutils::get_env_identifiers("drug_name")
-  gnumber <- gDRutils::get_env_identifiers("drug")
 
   checkmate::assert_data_table(dt_assay)
   checkmate::assert_string(cl_name)
@@ -54,14 +54,41 @@ plot_var_stat_qc <- function(dt_assay,
   checkmate::assert_choice(metric, choices = names(dt_assay))
   checkmate::assert_choice(normalization_type, choices = c("GR", "RV"))
   checkmate::assert_flag(with_table)
-  hline_color <-
-    .get_setting("HLINE_COLOR")
+  checkmate::assert_string(fit_source)
 
   cl_clid <- unique(dt_assay[get(cellline_name) == cl_name, clid])
 
-  # filter data for normalization type
-  filter_expr <- substitute(normalization_type == norm_type, list(norm_type = normalization_type))
+  # filter data for normalization type and fit_source
+  filter_expr <- substitute(normalization_type == norm_type & fit_source == fit_src,
+                            list(norm_type = normalization_type, fit_src = fit_source))
+  .warn_no_fit_source(dt_assay, normalization_type, fit_source)
   dt_assay <- dt_assay[eval(filter_expr)]
+
+  .plot_var_stat_qc(dt_assay, cl_name, cl_clid, metric, normalization_type, with_table)
+}
+
+#' Lollipop plot for a metric of the fits of one cell line
+#'
+#' @param dt_assay data.table with the rows of the \code{Metrics} assay of one normalization type
+#'    and one fit source
+#' @param cl_name string cell line name to be plotted (Cell Line Name)
+#' @param cl_clid cell line identifier of \code{cl_name}, for the title
+#' @inheritParams plot_var_stat_qc
+#'
+#' @return \code{ggplot} object, see \code{\link{plot_var_stat_qc}}
+#'
+#' @keywords internal
+.plot_var_stat_qc <- function(dt_assay,
+                              cl_name,
+                              cl_clid,
+                              metric,
+                              normalization_type,
+                              with_table) {
+
+  cellline_name <- gDRutils::get_env_identifiers("cellline_name")
+  drug_name <- gDRutils::get_env_identifiers("drug_name")
+  hline_color <-
+    .get_setting("HLINE_COLOR")
 
   tab_subplot <- dt_assay[get(cellline_name) == cl_name, ]
 
@@ -101,6 +128,7 @@ plot_var_stat_qc <- function(dt_assay,
 #' @param cl_name string cell line name to be plotted (Cell Line Name)
 #' @param normalization_type string with normalization_types to be selected
 #'                           one of: "GR" ("GRvalue") or "RV" ("RelativeViability")
+#' @param fit_source string source name for metrics
 #'
 #' @return \code{ggplot} object containing panel with lollipop plots with r2 and rss values for each drug
 #'
@@ -121,25 +149,42 @@ plot_var_stat_qc <- function(dt_assay,
 #' @export
 plot_fitting_acc <- function(dt_assay,
                              cl_name,
-                             normalization_type = "GR") {
+                             normalization_type = "GR",
+                             fit_source = "gDR") {
 
   cellline_name <- gDRutils::get_env_identifiers("cellline_name")
+  clid <- gDRutils::get_env_identifiers("cellline")
 
   checkmate::assert_data_table(dt_assay)
+  checkmate::assert_names(names(dt_assay), must.include = c("r2", "rss"))
   checkmate::assert_string(cl_name)
   checkmate::assert_choice(cl_name, choices = as.character(unique(dt_assay[[cellline_name]])))
   checkmate::assert_choice(normalization_type, choices = c("GR", "RV"))
+  checkmate::assert_string(fit_source)
 
-  if (all(is.na(dt_assay[get(cellline_name) == cl_name, "r2"]))) {
+  cl_clid <- unique(dt_assay[get(cellline_name) == cl_name, clid])
+
+  # filter data for normalization type and fit_source, for both panels
+  filter_expr <- substitute(normalization_type == norm_type & fit_source == fit_src,
+                            list(norm_type = normalization_type, fit_src = fit_source))
+  .warn_no_fit_source(dt_assay, normalization_type, fit_source)
+  dt_fit <- dt_assay[eval(filter_expr)]
+
+  # no row of the fit source: the warning above names the cause
+  if (NROW(dt_fit) == 0L && any(dt_assay[["normalization_type"]] %in% normalization_type)) {
+    return(ggplot2::ggplot() + ggplot2::theme_void())
+  }
+  if (all(is.na(dt_fit[get(cellline_name) == cl_name, "r2"]))) {
     warning(sprintf("Missing data for %s in %s normalization type.", cl_name, normalization_type))
     return(ggplot2::ggplot() + ggplot2::theme_void())
   }
 
-  r2 <- plot_var_stat_qc(dt_assay,
-                         cl_name,
-                         metric = "r2",
-                         normalization_type = normalization_type,
-                         with_table = FALSE) +
+  r2 <- .plot_var_stat_qc(dt_fit,
+                          cl_name,
+                          cl_clid,
+                          metric = "r2",
+                          normalization_type = normalization_type,
+                          with_table = FALSE) +
     ggplot2::labs(x = NULL) +
     ggplot2::theme(axis.text.x = ggplot2::element_blank(),
                    axis.ticks.x = ggplot2::element_blank())
@@ -153,12 +198,12 @@ plot_fitting_acc <- function(dt_assay,
                        vjust = 0) +
     ggplot2::labs(caption = "*** p < 0.001, ** p < 0.01, * p < 0.05")
 
-
-  rss <- plot_var_stat_qc(dt_assay,
-                          cl_name,
-                          metric = "rss",
-                          normalization_type = normalization_type,
-                          with_table = FALSE) +
+  rss <- .plot_var_stat_qc(dt_fit,
+                           cl_name,
+                           cl_clid,
+                           metric = "rss",
+                           normalization_type = normalization_type,
+                           with_table = FALSE) +
     ggplot2::labs(title = NULL)
 
   rss$layers <- rss$layers[-1]

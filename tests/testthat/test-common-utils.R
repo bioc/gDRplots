@@ -123,3 +123,52 @@ test_that(".theme_bw builds the theme once and matches ggplot2::theme_bw", {
   testthat::local_mocked_bindings(theme_bw = function(...) stop("theme rebuilt"), .package = "ggplot2")
   expect_identical(.theme_bw(), th)
 })
+
+test_that(".warn_no_fit_source names the sources of a table that has none of the requested one", {
+  dt <- data.table::data.table(
+    normalization_type = c("RV", "RV", "GR", "GR", "GR"),
+    fit_source = c("gDR", "alt", "gDR", "alt", "only_gr")
+  )
+
+  # one warning that names the requested source and the sources of the normalization type
+  warns <- testthat::capture_warnings(.warn_no_fit_source(dt, "RV", "no_such_source"))
+  expect_identical(
+    warns,
+    paste0("No rows with fit_source 'no_such_source' for normalization type 'RV'; ",
+           "the fit sources of the data are: 'gDR', 'alt'"))
+  expect_warning(.warn_no_fit_source(dt, "GR", "no_such_source"), "'gDR', 'alt', 'only_gr'")
+  # a source of another normalization type does not count
+  expect_warning(.warn_no_fit_source(dt, "RV", "only_gr"), "fit_source 'only_gr' for normalization type 'RV'")
+  # the warning has no call, whatever calls the helper
+  warn <- tryCatch(.warn_no_fit_source(dt, "RV", "no_such_source"), warning = function(w) w)
+  expect_null(conditionCall(warn))
+
+  # several normalization types, as in the PRISM entry points, give one message
+  warns <- testthat::capture_warnings(.warn_no_fit_source(dt, c("GR", "RV"), "no_such_source"))
+  expect_length(warns, 1L)
+  expect_match(warns, "for normalization type 'GR, RV'; the fit sources of the data are: 'gDR', 'alt', 'only_gr'",
+               fixed = TRUE)
+  expect_silent(.warn_no_fit_source(dt, c("GR", "RV"), "only_gr"))
+
+  # a missing fit source is shown as NA
+  dt_na <- data.table::data.table(normalization_type = c("RV", "RV"), fit_source = c("gDR", NA))
+  expect_warning(.warn_no_fit_source(dt_na, "RV", "no_such_source"), "are: 'gDR', NA$")
+
+  # nothing to say: a source of the table, no source requested, no rows of the normalization type,
+  # a table without the columns (such as the Averaged assay) and an empty table
+  expect_silent(.warn_no_fit_source(dt, "RV", "alt"))
+  expect_silent(.warn_no_fit_source(dt, "RV", NULL))
+  expect_silent(.warn_no_fit_source(dt, "EI", "no_such_source"))
+  expect_silent(.warn_no_fit_source(dt, character(0), "no_such_source"))
+  expect_silent(.warn_no_fit_source(dt[, .(normalization_type)], "RV", "no_such_source"))
+  expect_silent(.warn_no_fit_source(dt[, .(fit_source)], "RV", "no_such_source"))
+  expect_silent(.warn_no_fit_source(dt[0], "RV", "no_such_source"))
+  expect_null(.warn_no_fit_source(dt, "RV", "alt"))
+
+  # the arguments are checked
+  expect_error(.warn_no_fit_source(as.list(dt), "RV", "alt"), "Assertion on 'dt' failed")
+  expect_error(.warn_no_fit_source(dt, NULL, "alt"), "Assertion on 'normalization_type' failed")
+  expect_error(.warn_no_fit_source(dt, 1, "alt"), "Assertion on 'normalization_type' failed")
+  expect_error(.warn_no_fit_source(dt, "RV", 1), "Assertion on 'fit_source' failed")
+  expect_error(.warn_no_fit_source(dt, "RV", c("alt", "gDR")), "Assertion on 'fit_source' failed")
+})
