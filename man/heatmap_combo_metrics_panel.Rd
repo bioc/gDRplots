@@ -18,13 +18,12 @@ heatmap_combo_metrics_panel(
   as_list = FALSE,
   one_row_panel = FALSE,
   swap_axes = FALSE,
-  show_values = FALSE,
-  conc_unit = NULL
+  show_values = FALSE
 )
 }
 \arguments{
 \item{dt_excess}{data.table representing data from the \code{excess} assay,
-outputted by \code{gDRutils::convert_se_assay_to_dt(se, "excess")}
+outputted by \code{gDRutils::convert_se_assay_to_dt(se, "excess", include_units = TRUE)}
 and combo \code{SummarizedExperiment}}
 
 \item{dt_isobolograms}{data.table representing data from the \code{isobolograms} assay,
@@ -58,15 +57,6 @@ or 3x1 (containing only heatmaps for combination metrics); it is working only fo
 \item{swap_axes}{logical flag indicating whether to swap the axes with drugs of the heatmap}
 
 \item{show_values}{logical flag indicating whether to show values of the metric on the heatmap}
-
-\item{conc_unit}{the unit of the concentrations, for the labels of the two axes; \code{NULL}
-(default) labels both with micromolar, as the plots always did. One string (for example
-\code{"nM"}) is the unit of both drugs. A character vector named by drug gives the unit of each
-drug, the names being the drug identifiers (the G-numbers) or the drug names; a drug that is not
-named is in micromolar. A \code{data.table} with the columns \code{drug} and \code{unit}, as
-\code{gDRutils::get_drug_units(se)} returns, is read the same way. The two drugs can have
-different units: each axis has the unit of its own drug, also with \code{swap_axes}. The data
-are not converted.}
 }
 \value{
 \code{ggplot} object containing panel with heatmaps with value for excess assays for
@@ -76,6 +66,20 @@ are not converted.}
 \description{
 Plot panel of heatmaps of fitted values for combination metrics data
 }
+\section{Concentration unit}{
+
+Each axis shows the unit of its drug, read from the unit columns of \code{dt_excess}
+(\code{gDRutils::get_unit_columns(c("concentration", "concentration2"))}), which
+\code{gDRutils::convert_se_assay_to_dt(se, "excess", include_units = TRUE)} adds from the units
+that are stored with \code{se} (\code{gDRutils::set_drug_units()}), so the unit is the one of the
+object that the numbers come from. The two drugs can have different units, and the unit follows
+its drug when \code{swap_axes} is \code{TRUE}. The concentrations of a drug on one axis have one
+unit; two units for one drug are an error that asks for a conversion
+(\code{gDRutils::convert_concentration()}). The numbers are not converted. A table without the
+unit columns is plotted as micromolar, with one warning of class \code{gDRplots_units_assumed}
+per R session. The unit is written with the micro sign by \code{gDRutils::format_unit()}.
+}
+
 \examples{
 cl_name <- "cellline_BC"
 drug1_name <- "drug_001"
@@ -83,7 +87,10 @@ drug2_name <- "drug_026"
 
 mae <- gDRutils::get_synthetic_data("combo_matrix")
 se <- mae[[gDRutils::get_supported_experiments("combo")]]
-dt_excess <- gDRutils::convert_se_assay_to_dt(se, "excess")
+rd <- SummarizedExperiment::rowData(se)
+drugs <- unique(c(rd[["Gnumber"]], rd[["Gnumber_2"]]))
+se <- gDRutils::set_drug_units(se, stats::setNames(rep("uM", length(drugs)), drugs))
+dt_excess <- gDRutils::convert_se_assay_to_dt(se, "excess", include_units = TRUE)
 dt_isobolograms <- gDRutils::convert_se_assay_to_dt(se, "isobolograms")
 
 heatmap_combo_metrics_panel(dt_excess,

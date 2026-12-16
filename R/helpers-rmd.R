@@ -180,14 +180,16 @@ prep_plot_chunk <- function(plt_list,
 #'
 #' @param plt_list named list with generated plots to be shown in tabs; list of plots in nested
 #'   hierarchy, where last 4th level is plot and 3rd level is \code{normalization_type} described by
-#'   one of: "GR" ("GR Value") or "RV" ("Relative Viability")#'
+#'   one of: "GR" ("GR Value") or "RV" ("Relative Viability")
 #' @inheritParams prep_plot_chunk
-#' @param experiment_type string with the name or the key of an experiment type (for example
-#'   \code{"single-agent"}); the headers of the third level then show the label that the type declares
-#'   for each \code{normalization_type}
+#' @param experiment_type string with the name or the key of an experiment type registered in gDRutils
+#'   (for example \code{"single-agent"} or \code{"sa"}; \code{gDRutils::get_supported_experiments()}
+#'   lists the built-in types); the headers of the third level then show the label that the type
+#'   declares for each \code{normalization_type}
 #'   (\code{\link[gDRutils:get_experiment_type]{gDRutils::get_experiment_type}}). \code{NULL} (default)
-#'   keeps the headers "Relative Viability" and "GR Value", and a header that the type does not
-#'   declare, or a type that is not known, shows the same text as without the type.
+#'   keeps the headers "Relative Viability" and "GR Value". A header that the type does not declare has
+#'   the same text as without the type, and a type that is not registered gives a warning and the
+#'   same headers as without the type.
 #'
 #' @examples
 #' \donttest{
@@ -286,8 +288,13 @@ prep_nested_plot_chunk <- function(plt_list,
             unlist(
               lapply(seq_along(plt_list[[i_1]][[i_2]]), function(i_norm) {
                 nm_norm <- names(plt_list[[i_1]][[i_2]])[i_norm]
-                # a registered label is data too, so it is escaped like the names
-                norm_title <- .escape_md_text(.normalization_title(nm_norm, experiment_type))
+                # the header is Markdown, so the label is escaped like the names; a plot axis shows it as it is
+                norm_fallback <- if (nm_norm %in% names(.NORMALIZATION_TITLES)) {
+                  .NORMALIZATION_TITLES[[nm_norm]]
+                } else {
+                  nm_norm
+                }
+                norm_title <- .escape_md_text(.get_normalization_label(nm_norm, experiment_type, norm_fallback))
                 c(
                   sprintf("%s %s {.tabset .tabset-dropdown}\n\n", lvl_3, norm_title),
                   unlist(

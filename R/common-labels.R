@@ -1,151 +1,249 @@
 # Labels of the concentration axes and of the response axes.
 #
-# The unit of the concentrations of a drug is stored with the data (gDRutils::get_drug_units()) and
-# the label of a normalization type is stored in the record of the experiment type
-# (gDRutils::get_experiment_type()). The plot functions get data.tables, not the object they come
-# from, so the caller passes what it read: `conc_unit` for the units and `experiment_type` for the
-# normalization labels. Without them every label is the one the package has always printed: the
-# micromolar unit, and the id of the normalization type. Nothing here reads the object, so nothing
-# here can warn about an assumed unit.
+# The unit of the concentrations of a drug is stored with the object that holds the values
+# (gDRutils::get_drug_units()). A table made with
+# gDRutils::convert_se_assay_to_dt(se, assay_name, include_units = TRUE) carries it in columns, so
+# the plot functions read the unit from the rows that they draw (gDRutils::get_unit_columns() names
+# the columns). The label of a normalization type is stored in the record of the experiment type
+# (gDRutils::get_experiment_type()).
 
-# The unit that the labels always showed.
-.DEFAULT_CONC_UNIT <- "uM"
+# State of the session: has the warning about tables without unit columns been given?
+.units_state <- new.env(parent = emptyenv())
+.units_state$assumed_warned <- FALSE
 
-# Check the `conc_unit` argument of a plot function and bring it to one form.
-#
-# `conc_unit` is NULL, one unit (for every drug), a character vector named by drug (the value of the
-# drug identifier, for example the G-number, or the drug name), or a data.table with the columns
-# `drug` and `unit`, as returned by gDRutils::get_drug_units(). Every unit is checked and written in
-# its canonical spelling by gDRutils::normalize_unit(), so "UM" and "uM" are one unit and
-# an unknown unit is an error that lists the known ones.
-#
-# Returns NULL, one unit without a name, or a character vector of units named by drug.
-.as_unit_map <- function(conc_unit) {
-  if (is.null(conc_unit)) {
-    return(NULL)
+# The titles of the normalization types in a report, used when the registry has no label for them.
+.NORMALIZATION_TITLES <- c(RV = "Relative Viability", GR = "GR Value")
+
+#' Get the concentration units of the drugs on one axis
+#'
+#' Reads the unit of the concentrations from the unit columns of the rows that are drawn
+#' (\code{\link[gDRutils:get_unit_columns]{gDRutils::get_unit_columns}}, added to a table by
+#' \code{gDRutils::convert_se_assay_to_dt(..., include_units = TRUE)}). The rows of a drug that is
+#' not drawn are not in \code{dt_drawn}, so its unit is not on the axis. A row without a drug in
+#' the slot of a role has a missing unit, which gives no unit. The source columns are not read:
+#' a unit with the source \code{assumed} is drawn as it is, and the warning about it is the one that
+#' \code{\link[gDRutils:get_drug_units]{gDRutils::get_drug_units}} gives when the table is made.
+#'
+#' The columns are named after the concentration identifiers that are active when the function is
+#' called, as the concentration columns of the table are. A table made from an object with other
+#' identifiers is plotted under the identifiers of that object
+#' (\code{\link[gDRutils:local_identifiers]{gDRutils::with_SE_identifiers}}); a table without the
+#' columns that the active identifiers name has no unit, which is the case below.
+#'
+#' The units are written in their canonical spelling by
+#' \code{\link[gDRutils:normalize_unit]{gDRutils::normalize_unit}}; an unknown unit is an error.
+#'
+#' The rows are in groups, one for each combination of the values of \code{by} (all the rows are one
+#' group when \code{by} is \code{NULL}). A group is one curve, or one axis, so it has one unit: a
+#' group with two units is an error, since the numbers of its concentrations are not of one scale.
+#' The units of different groups are listed once each, because each curve keeps its own
+#' concentrations.
+#'
+#' A table without the unit columns is plotted in the default unit
+#' (\code{\link[gDRutils:get_default_concentration_unit]{gDRutils::get_default_concentration_unit}}),
+#' with one warning of class \code{gDRplots_units_assumed} (also of class \code{gDR_units_assumed})
+#' per R session. When nothing is drawn, the unit is the default unit.
+#'
+#' @param dt_drawn data.table, or a list of data.tables (\code{NULL} elements are skipped; \code{NULL}
+#'   is a list without tables), with the rows that are drawn on the axis
+#' @param roles character vector with the identifier roles of the concentrations that are on the
+#'   axis, one or more of \code{"concentration"}, \code{"concentration2"} and
+#'   \code{"concentration3"} (the drug slots of the table)
+#' @param by character vector with the names of the columns that tell the curves, or the axes,
+#'   apart; \code{NULL} (default) for one group
+#'
+#' @return character vector with the canonical units of the groups, each once, in alphabetical order
+#'   (so that the label does not depend on the order of the rows); the default unit when no row has
+#'   a unit
+#'
+#' @examples
+#' \donttest{
+#' se <- gDRutils::get_synthetic_data("small")[[gDRutils::get_supported_experiments("sa")]]
+#' drugs <- unique(SummarizedExperiment::rowData(se)[["Gnumber"]])
+#' se <- gDRutils::set_drug_units(se, stats::setNames(rep("nM", length(drugs)), drugs))
+#' dt_metrics <- gDRutils::convert_se_assay_to_dt(se, "Metrics", include_units = TRUE)
+#' gDRplots:::.get_axis_units(dt_metrics, by = "DrugName")
+#' }
+#'
+#' @keywords internal
+.get_axis_units <- function(dt_drawn,
+                            roles = "concentration",
+                            by = NULL) {
+  checkmate::assert_character(roles, any.missing = FALSE, min.len = 1L, unique = TRUE)
+  checkmate::assert_character(by, any.missing = FALSE, unique = TRUE, null.ok = TRUE)
+  if (is.null(dt_drawn)) {
+    dt_drawn <- list()
   }
-  if (data.table::is.data.table(conc_unit)) {
-    checkmate::assert_names(names(conc_unit), must.include = c("drug", "unit"), .var.name = "conc_unit")
-    conc_unit <- stats::setNames(as.character(conc_unit[["unit"]]), as.character(conc_unit[["drug"]]))
-    if (!length(conc_unit)) {
-      return(NULL)
+  if (data.table::is.data.table(dt_drawn)) {
+    dt_drawn <- list(dt_drawn)
+  }
+  checkmate::assert_list(dt_drawn, types = c("data.table", "null"), .var.name = "dt_drawn")
+  dt_drawn <- Filter(Negate(is.null), dt_drawn)
+  default_unit <- gDRutils::get_default_concentration_unit()
+
+  unit_cols <- unlist(gDRutils::get_unit_columns(roles)$unit, use.names = FALSE)
+  absent <- unique(unlist(lapply(dt_drawn, function(dt) setdiff(unit_cols, names(dt)))))
+  if (length(absent)) {
+    if (!isTRUE(.units_state$assumed_warned)) {
+      .units_state$assumed_warned <- TRUE
+      warning(structure(
+        class = c("gDRplots_units_assumed", "gDR_units_assumed", "warning", "condition"),
+        list(message = sprintf(
+          paste0("the table has no concentration-unit column (%s): the concentrations are plotted as %s, ",
+                 "which is assumed and not read from the data. Make the table with ",
+                 "gDRutils::convert_se_assay_to_dt(se, assay_name, include_units = TRUE) to plot the unit ",
+                 "that the object stores. This warning is given once per R session."),
+          toString(absent), default_unit
+        ), call = NULL)
+      ))
     }
+    return(default_unit)
   }
-  checkmate::assert_character(conc_unit, any.missing = FALSE, min.len = 1L, .var.name = "conc_unit")
-  if (is.null(names(conc_unit))) {
-    checkmate::assert_string(conc_unit, .var.name = "conc_unit")
-  } else {
-    checkmate::assert_names(names(conc_unit), type = "unique", .var.name = "names(conc_unit)")
+
+  # the unit of each slot of each row, with the group of the row
+  parts <- lapply(dt_drawn, function(dt) {
+    checkmate::assert_names(names(dt), must.include = by, .var.name = "names(dt_drawn)")
+    group <- if (length(by)) {
+      do.call(paste, c(lapply(by, function(col) as.character(dt[[col]])), sep = " / "))
+    } else {
+      rep("all rows", NROW(dt))
+    }
+    list(unit = unlist(lapply(unit_cols, function(col) as.character(dt[[col]]))),
+         group = rep(group, length(unit_cols)))
+  })
+  unit <- as.character(unlist(lapply(parts, function(part) part$unit)))
+  group <- as.character(unlist(lapply(parts, function(part) part$group)))
+  has_unit <- !is.na(unit)
+  unit <- unit[has_unit]
+  group <- group[has_unit]
+  if (!length(unit)) {
+    return(default_unit)
   }
-  units <- gDRutils::normalize_unit(unname(conc_unit))
-  names(units) <- names(conc_unit)
-  units
+  # one normalization for each distinct spelling
+  spellings <- unique(unit)
+  unit <- gDRutils::normalize_unit(spellings)[match(unit, spellings)]
+
+  group_units <- lapply(split(unit, factor(group, levels = unique(group))), unique)
+  mixed <- group_units[lengths(group_units) > 1L]
+  if (length(mixed)) {
+    stop(sprintf(
+      paste0("the concentrations drawn along one curve or one axis are in more than one unit: %s. ",
+             "Convert them to one unit with gDRutils::convert_concentration() before the table is plotted."),
+      toString(sprintf("'%s' (%s)", names(mixed), vapply(mixed, toString, character(1))))
+    ), call. = FALSE)
+  }
+  sort(unique(unit), method = "radix")
 }
 
-# The identifiers of drugs that are known by name. `name_cols` and `id_cols` are the columns of the
-# drug slots (for example DrugName and DrugName_2, with Gnumber and Gnumber_2): a drug can be in
-# either slot. NA for a drug that the table does not have, or when it has no identifier column.
-.drug_ids <- function(dt, drug_names, name_cols, id_cols) {
-  found <- name_cols %in% names(dt) & id_cols %in% names(dt)
-  if (is.null(dt) || !any(found)) {
-    return(rep(NA_character_, length(drug_names)))
-  }
-  all_names <- unlist(lapply(name_cols[found], function(col) as.character(dt[[col]])), use.names = FALSE)
-  all_ids <- unlist(lapply(id_cols[found], function(col) as.character(dt[[col]])), use.names = FALSE)
-  all_ids[match(drug_names, all_names)]
+#' Get the label of a concentration axis
+#'
+#' The text of the label is "\code{name} [\code{units}]", with the units written by
+#' \code{\link[gDRutils:format_unit]{gDRutils::format_unit}} (the micro sign for the prefix
+#' \code{u}). It is the label of the axes of the curves and of the heatmaps and of the titles of
+#' the legends of the concentrations.
+#'
+#' @param name string with the name on the axis: the concentration column, or the drug
+#' @param units character vector with the units on the axis, from \code{.get_axis_units}; several
+#'   units are listed
+#'
+#' @return string with the label
+#'
+#' @examples
+#' \donttest{
+#' gDRplots:::.get_conc_axis_label("Concentration", "uM")
+#' gDRplots:::.get_conc_axis_label("drug_001", c("nM", "uM"))
+#' }
+#'
+#' @keywords internal
+.get_conc_axis_label <- function(name,
+                                 units) {
+  checkmate::assert_string(name)
+  checkmate::assert_character(units, any.missing = FALSE, min.len = 1L)
+  sprintf("%s [%s]", name, toString(gDRutils::format_unit(units)))
 }
 
-# The units of the drugs on one axis, in the order of the drugs and without repeats. A drug is
-# looked up by its identifier (found in `dt`, see .drug_ids()) and then by its name. A drug that
-# `unit_map` does not name has the default unit, as in gDRutils::get_drug_units(), where it reads as
-# assumed micromolar. Without a `unit_map`, or without a drug, the unit is the default.
-.axis_units <- function(unit_map, dt, drug_names, name_cols, id_cols) {
-  if (is.null(unit_map)) {
-    return(.DEFAULT_CONC_UNIT)
+#' Get the ticks of the log10 concentration axis
+#'
+#' The ticks are the decades from 1e-5 to 100 and the decades beyond them that the range of the
+#' data reaches, as the concentrations of a unit smaller than micromolar do. A range of more than
+#' \code{max_ticks} decades has every n-th decade, so that the axis stays readable. The labels
+#' have one scheme: the decades from 0.001 to 100 are written as decimal numbers and all the
+#' others as powers of ten (\code{1e-5}, \code{1e3}).
+#'
+#' @param view numeric vector of length two, with the finite range of the axis in log10 units
+#' @param max_ticks integer, the largest number of ticks
+#'
+#' @return list with \code{breaks} (the decades) and \code{labels} (their text)
+#'
+#' @examples
+#' \donttest{
+#' gDRplots:::.get_conc_axis_ticks(c(-3.5, 2.5))
+#' gDRplots:::.get_conc_axis_ticks(c(-0.5, 4.5))
+#' }
+#'
+#' @keywords internal
+.get_conc_axis_ticks <- function(view,
+                                 max_ticks = 15L) {
+  checkmate::assert_numeric(view, any.missing = FALSE, finite = TRUE, len = 2L)
+  checkmate::assert_int(max_ticks, lower = 2L)
+  decades <- seq(min(-5, ceiling(view[1])), max(2, floor(view[2])))
+  if (length(decades) > max_ticks) {
+    decades <- decades[seq(1L, length(decades), by = ceiling(length(decades) / max_ticks))]
   }
-  if (is.null(names(unit_map))) {
-    return(unname(unit_map))
-  }
-  by_id <- unname(unit_map[.drug_ids(dt, drug_names, name_cols, id_cols)])
-  by_name <- unname(unit_map[as.character(drug_names)])
-  units <- ifelse(is.na(by_id), by_name, by_id)
-  units[is.na(units)] <- .DEFAULT_CONC_UNIT
-  if (!length(units)) {
-    return(.DEFAULT_CONC_UNIT)
-  }
-  unique(units)
-}
-
-# The text of a unit: the micro sign for the prefix u, as the labels always had it ("uM" is
-# written with the micro sign). Several units, for drugs with different units on one axis, are listed.
-.unit_label <- function(units) {
-  toString(sub("^u", "\U00B5", units))
-}
-
-# The unit for a plotmath label. The default unit is the symbol mu followed by M, as the labels
-# always had it; any other unit is a string.
-.unit_expr <- function(units) {
-  if (identical(units, .DEFAULT_CONC_UNIT)) {
-    quote(mu * M)
-  } else {
-    .unit_label(units)
-  }
-}
-
-# The ticks of the log10 concentration axis of the single-agent curves, for the range `view` that the
-# axis shows: the decades from 1e-5 to 100 that the axis always had, and more decades when the data
-# reach beyond them, as concentrations in nanomolar do.
-.conc_axis_ticks <- function(view) {
-  breaks <- seq(min(-5, ceiling(view[1])), max(2, floor(view[2])))
-  labels <- vapply(breaks, function(decade) {
-    if (decade < -3) sprintf("1e%d", decade) else format(10 ^ decade, scientific = FALSE, trim = TRUE)
+  labels <- vapply(decades, function(decade) {
+    if (decade >= -3 && decade <= 2) {
+      format(10 ^ decade, scientific = FALSE, trim = TRUE)
+    } else {
+      sprintf("1e%d", decade)
+    }
   }, character(1))
-  list(breaks = breaks, labels = labels)
+  list(breaks = decades, labels = labels)
 }
 
-# The label of the axis of one drug of a combination, "<drug> [<unit>]", as text. The drug can be in
-# either slot of `dt`.
-.drug_axis_text <- function(drug, unit_map, dt) {
-  units <- .axis_units(unit_map, dt, drug,
-                       c(gDRutils::get_env_identifiers("drug_name"), gDRutils::get_env_identifiers("drug_name2")),
-                       c(gDRutils::get_env_identifiers("drug"), gDRutils::get_env_identifiers("drug2")))
-  sprintf("%s [%s]", drug, .unit_label(units))
-}
-
-# The label of a concentration axis, "<name> [<unit>]", as plotmath.
-.conc_axis_label <- function(name, units) {
-  bquote(.(name) ~ "[" ~ .(.unit_expr(units)) ~ "]")
-}
-
-# Label the concentration and the response axis of the plots of a list; `plt_drugs` has the names of
-# the drugs on the concentration axis of each plot. The plots are returned as they are when neither a
-# unit nor an experiment type is given.
-.label_curve_plots <- function(plt_list, plt_drugs, dt, normalization_type, unit_map, experiment_type) {
-  if (is.null(unit_map) && is.null(experiment_type)) {
-    return(plt_list)
-  }
-  conc <- gDRutils::get_env_identifiers("concentration")
-  drug_name <- gDRutils::get_env_identifiers("drug_name")
-  gnumber <- gDRutils::get_env_identifiers("drug")
-  y_label <- .normalization_label(normalization_type, experiment_type)
-  for (i in seq_along(plt_list)) {
-    units <- .axis_units(unit_map, dt, plt_drugs[[i]], drug_name, gnumber)
-    plt_list[[i]] <- plt_list[[i]] +
-      ggplot2::xlab(.conc_axis_label(conc, units)) +
-      ggplot2::ylab(y_label)
-  }
-  plt_list
-}
-
-# The response label of a normalization type: the label that the record of the experiment type
-# declares for it (gDRutils::get_experiment_type()), or `fallback` when no type is given, the type
-# is not known (it may not be registered in this session), or the type does not declare the id.
-.normalization_label <- function(normalization_type, experiment_type = NULL, fallback = normalization_type) {
+#' Get the label of a normalization type
+#'
+#' The label is the one that the record of the experiment type declares for the normalization type
+#' (\code{\link[gDRutils:get_experiment_type]{gDRutils::get_experiment_type}}). \code{fallback} is
+#' returned when no experiment type is given, or when the type does not declare the id. A type that
+#' is not registered gives a warning and \code{fallback}; any other error of the registry is not
+#' caught.
+#'
+#' The label is plain text. A Markdown header that shows it has to escape it, which the plot axes
+#' do not need.
+#'
+#' @param normalization_type string with the id of the normalization type, for example \code{"GR"}
+#' @param experiment_type string with the name or the key of an experiment type registered in
+#'   gDRutils (the built-in types are listed by
+#'   \code{\link[gDRutils:get_supported_experiments]{gDRutils::get_supported_experiments}}), or
+#'   \code{NULL}
+#' @param fallback string returned when there is no label, the id by default
+#'
+#' @return string with the label
+#'
+#' @examples
+#' \donttest{
+#' gDRplots:::.get_normalization_label("GR")
+#' gDRplots:::.get_normalization_label("GR", gDRutils::get_supported_experiments("sa"))
+#' }
+#'
+#' @keywords internal
+.get_normalization_label <- function(normalization_type,
+                                     experiment_type = NULL,
+                                     fallback = normalization_type) {
+  checkmate::assert_string(normalization_type)
+  checkmate::assert_string(experiment_type, null.ok = TRUE)
+  checkmate::assert_string(fallback)
   if (is.null(experiment_type)) {
     return(fallback)
   }
-  record <- tryCatch(gDRutils::get_experiment_type(experiment_type), error = function(e) NULL)
-  declared <- record[["normalizations"]]
+  registered <- gDRutils::get_experiment_types()
+  known <- c(names(registered), vapply(registered, function(record) record[["key"]], character(1)))
+  if (!experiment_type %in% known) {
+    warning(sprintf("the experiment type '%s' is not registered, so '%s' is labelled '%s'",
+                    experiment_type, normalization_type, fallback), call. = FALSE)
+    return(fallback)
+  }
+  declared <- gDRutils::get_experiment_type(experiment_type)[["normalizations"]]
   ids <- vapply(declared, function(entry) as.character(entry[["id"]])[1L], character(1))
   hit <- match(normalization_type, ids)
   if (is.na(hit)) {
@@ -156,17 +254,4 @@
     return(fallback)
   }
   label
-}
-
-# The title of a normalization type in a report: the registered label, or the titles the report
-# always had for relative viability and the GR value, or the id.
-.normalization_title <- function(normalization_type, experiment_type = NULL) {
-  .normalization_label(
-    normalization_type,
-    experiment_type,
-    fallback = switch(normalization_type,
-                      "RV" = "Relative Viability",
-                      "GR" = "GR Value",
-                      normalization_type)
-  )
 }

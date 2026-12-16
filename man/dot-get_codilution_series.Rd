@@ -40,6 +40,8 @@ list with
 \description{
 Builds single-agent style tables with three curves, each under its own drug name: drug 1
 alone, drug 2 alone and the pair at one dose ratio along the total concentration of both
-drugs.
+drugs. The unit columns of drug 2 alone are those of drug 2, in the columns of drug 1, like its
+concentrations. The pair has the unit of drug 1, which is the unit of drug 2: the total
+concentration needs one unit, which \code{plot_dose_response_combo_series} checks.
 }
 \keyword{internal}

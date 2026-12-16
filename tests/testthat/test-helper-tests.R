@@ -69,5 +69,64 @@ test_that("registry_label reads the label of a normalization from the registry o
     expect_identical(registry_label("gdrplots-test-helper", "RV", "other"), "other")
   })
   expect_error(registry_label("no-such-type", "RV"))
-  expect_error(registry_label("single-agent", c("RV", "GR")), "normalization_type")
+  expect_error(registry_label(sa_name, c("RV", "GR")), "normalization_type")
+})
+
+test_that("get_drug_ids returns the drugs of both slots", {
+  se_sa <- gDRutils::get_synthetic_data("small")[[sa_name]]
+  expect_identical(get_drug_ids(se_sa), unique(as.character(SummarizedExperiment::rowData(se_sa)[["Gnumber"]])))
+  expect_true(all(c("G00002", "G00011") %in% get_drug_ids(se_sa)))
+
+  se_combo <- gDRutils::get_synthetic_data("combo_2dose_nonoise")[[combo_name]]
+  expect_setequal(get_drug_ids(se_combo), c("G00002", "G00003", "G00004", "G00026"))
+  expect_error(get_drug_ids("se"), "Assertion on 'se' failed")
+})
+
+test_that("get_unit_tables converts the assays of an object with the stored units of all drugs", {
+  se <- gDRutils::get_synthetic_data("small")[[sa_name]]
+  res <- get_unit_tables(se, c("Metrics", "Averaged"), unit = "pM", by_drug = c(G00002 = "nM"))
+  expect_named(res, c("Metrics", "Averaged"))
+  expect_true(all(vapply(res, data.table::is.data.table, logical(1))))
+  units <- unique(res$Metrics[, c("Gnumber", "Concentration_unit", "Concentration_unit_source")])
+  expect_identical(units[Gnumber == "G00002"][["Concentration_unit"]], "nM")
+  expect_identical(units[Gnumber == "G00003"][["Concentration_unit"]], "pM")
+  expect_setequal(units[["Concentration_unit_source"]], "declared")
+  # every drug has a record, so no unit is assumed
+  expect_warning(get_unit_tables(se, "Metrics"), NA)
+
+  expect_error(get_unit_tables(se, "Metrics", by_drug = c(G99999 = "nM")), "subset")
+  expect_error(get_unit_tables(se, "Metrics", by_drug = c("nM")), "names")
+  expect_error(get_unit_tables(se, character(0)), "assays")
+})
+
+test_that("drop_unit_columns removes the unit columns and nothing else", {
+  dt <- data.table::data.table(a = 1, Concentration_unit = "nM", Concentration_unit_source = "declared",
+                               Concentration_2_unit = "uM", Concentration_2_unit_source = "read", unit_of_b = 2)
+  expect_identical(names(drop_unit_columns(dt)), c("a", "unit_of_b"))
+  expect_identical(names(dt), c("a", "Concentration_unit", "Concentration_unit_source", "Concentration_2_unit",
+                                "Concentration_2_unit_source", "unit_of_b"))
+  expect_identical(names(drop_unit_columns(data.table::data.table(a = 1))), "a")
+  expect_error(drop_unit_columns(list()), "Assertion on 'dt' failed")
+})
+
+test_that("unit_label and get_first_warning give the label of a unit and the first warning", {
+  expect_identical(unit_label("drug", "nM"), "drug [nM]")
+  expect_identical(unit_label("drug", c("nM", "uM")), "drug [nM, \U00B5M]")
+  expect_error(unit_label(1, "nM"), "Assertion on 'name' failed")
+
+  expect_null(get_first_warning(1 + 1))
+  cnd <- get_first_warning({
+    warning("first")
+    warning("second")
+  })
+  expect_identical(conditionMessage(cnd), "first")
+})
+
+test_that("local_units_warning_reset gives back the warning for the length of a test", {
+  expect_true(.units_state$assumed_warned)
+  local({
+    local_units_warning_reset()
+    expect_false(.units_state$assumed_warned)
+  })
+  expect_true(.units_state$assumed_warned)
 })

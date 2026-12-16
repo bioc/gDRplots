@@ -331,26 +331,28 @@ test_that("prep_nested_plot_chunk titles the normalization types from the experi
   }
   report_titles <- c("#### Relative Viability", "#### GR Value", "#### NGR")
 
-  # the titles that the report always had; a normalization it did not know has its id
+  # the titles of the report; a normalization without a title has its id
   expect_identical(headers(prep_nested_plot_chunk(plotlist, "chunk")), report_titles)
   expect_identical(headers(prep_nested_plot_chunk(plotlist, "chunk", experiment_type = NULL)), report_titles)
 
-  # the titles that a built-in experiment type declares in the registry, and the old ones for what it does
-  # not declare
+  # the titles that a built-in experiment type declares in the registry, and the titles of the report for what
+  # it does not declare
   registry_titles <- function(experiment_type) {
     paste("####", c(registry_label(experiment_type, "RV", "Relative Viability"),
                     registry_label(experiment_type, "GR", "GR Value"),
                     registry_label(experiment_type, "NGR", "NGR")))
   }
-  expect_identical(headers(prep_nested_plot_chunk(plotlist, "chunk", experiment_type = "single-agent")),
-                   registry_titles("single-agent"))
-  expect_identical(headers(prep_nested_plot_chunk(plotlist, "chunk", experiment_type = "time-course")),
-                   registry_titles("time-course"))
-  expect_identical(headers(prep_nested_plot_chunk(plotlist, "chunk", experiment_type = "no-such-type")),
-                   report_titles)
+  expect_identical(headers(prep_nested_plot_chunk(plotlist, "chunk", experiment_type = sa_name)),
+                   registry_titles(sa_name))
+  expect_identical(headers(prep_nested_plot_chunk(plotlist, "chunk", experiment_type = time_course_name)),
+                   registry_titles(time_course_name))
+  # a type that is not registered gives a warning and the titles of the report
+  expect_warning(res <- prep_nested_plot_chunk(plotlist, "chunk", experiment_type = "no-such-type"),
+                 "'no-such-type' is not registered")
+  expect_identical(headers(suppressWarnings(res)), report_titles)
   expect_error(prep_nested_plot_chunk(plotlist, "chunk", experiment_type = 1), "experiment_type")
 
-  # a type that declares some of the ids: its labels, and the old titles for the others
+  # a type that declares some of the ids: its labels, and the titles of the report for the others
   gDRutils::with_experiment_types({
     gDRutils::register_fit_profile("gdrplots-test-part", slicing_cols = "normalization_type",
                                    slicing_values = c("RV", "NGR"), input_assay = "Averaged")
