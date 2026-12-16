@@ -1,7 +1,7 @@
-## gDRplots 1.1.10 - 2026-12-15
-* add `conc_unit` to the curve and combination heatmap plots to label each concentration axis with the unit of its drug
+## gDRplots 1.1.10 - 2026-12-16
+* add the unit of each drug, read from the unit columns of the tables, to the axes of the curve and combination plots
 * add `experiment_type` to the curve plots and `prep_nested_plot_chunk()` to take the response label from the registry
-* use gDRutils 1.13.18 or newer, which has the unit and normalization records that the labels are read from
+* change the ticks of the concentration axis of `plot_dose_response_sa()` to cover the decades of the data
 
 ## gDRplots 1.1.9 - 2026-12-14
 * fix `plot_dose_response_sa_by_CLs()` and `plot_dose_response_sa_by_drugs()` to use the `fit_source` argument
