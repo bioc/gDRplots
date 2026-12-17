@@ -17,7 +17,8 @@ list with \code{breaks} (the decades) and \code{labels} (their text)
 \description{
 The ticks are the decades from 1e-5 to 100 and the decades beyond them that the range of the
 data reaches, as the concentrations of a unit smaller than micromolar do. A range of more than
-\code{max_ticks} decades has every n-th decade, so that the axis stays readable. The labels
+\code{max_ticks} decades has every n-th decade, counted back from the last decade, so that the
+axis stays readable and ends on the highest decade of the range. The labels
 have one scheme: the decades from 0.001 to 100 are written as decimal numbers and all the
 others as powers of ten (\code{1e-5}, \code{1e3}).
 }

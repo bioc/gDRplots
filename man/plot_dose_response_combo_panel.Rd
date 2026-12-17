@@ -50,6 +50,12 @@ Where the drugs differ in unit, the label lists the units once each, since each 
 own concentrations.
 }
 
+\section{Errors}{
+
+The concentrations of a drug on one axis with more than one unit are an error of class
+\code{gDRplots_mixed_units}; see \code{\link{plot_dose_response_sa}}.
+}
+
 \examples{
 mae <- gDRutils::get_synthetic_data("combo_matrix")
 se <- mae[[gDRutils::get_supported_experiments("combo")]]

@@ -42,6 +42,13 @@
 #' unit columns is plotted as micromolar, with one warning of class \code{gDRplots_units_assumed}
 #' per R session. The unit is written with the micro sign by \code{gDRutils::format_unit()}.
 #'
+#' @section Errors:
+#' The concentrations of a drug on one axis with more than one unit are an error of class
+#' \code{gDRplots_mixed_units} (also of classes \code{error} and \code{condition}), with a message
+#' that asks for a conversion (\code{gDRutils::convert_concentration()}). A caller can handle this
+#' case with \code{tryCatch(..., gDRplots_mixed_units = function(e) ...)}; any other error is not of
+#' this class.
+#'
 #' @return \code{ggplot} object containing heatmap with the values for the selected combo metric
 #'    for selected drugs and cell line with selected isoline (when chosen)
 #'
@@ -339,6 +346,7 @@ heatmap_combo_metrics <- function(
 #'
 #' @inheritParams heatmap_combo_metrics
 #' @inheritSection heatmap_combo_metrics Concentration unit
+#' @inheritSection heatmap_combo_metrics Errors
 #' @param as_list logical flag whether return list of plot or panel
 #' @param one_row_panel logical flag whether return panel 2x2 (containing heatmaps for combination metrics and CI plot)
 #'    or 3x1 (containing only heatmaps for combination metrics); it is working only for \code{as_list = TRUE}
@@ -952,6 +960,7 @@ plot_combination_index <- function(
 #' @param no_breaks numeric number of breaks on scale
 #' @param swap_axes logical flag whether to swap the axes with drugs of the heatmap
 #' @inheritSection heatmap_combo_metrics Concentration unit
+#' @inheritSection heatmap_combo_metrics Errors
 #'
 #' @return \code{ggplot} object containing heatmap for fitted values and reference data
 #'    for isobolograms for selected drug and co-drug and selected cell line
@@ -1245,6 +1254,7 @@ heatmap_combo_with_isoref <- function(
 #'
 #' @inheritParams heatmap_combo_with_isoref
 #' @inheritSection heatmap_combo_metrics Concentration unit
+#' @inheritSection heatmap_combo_metrics Errors
 #' @param cl_names character vector with cell line names to be plotted (Cell Line Name);
 #'    if \code{NULL} - all available cell lines will be plotted
 #'
@@ -1385,6 +1395,7 @@ heatmap_combo_with_isoref_panel <- function(
 #'
 #' @inheritParams heatmap_combo_with_isoref_panel
 #' @inheritSection heatmap_combo_metrics Concentration unit
+#' @inheritSection heatmap_combo_metrics Errors
 #'
 #' @return \code{ggplot} object containing panel with heatmaps for fitted values and reference data
 #'    for isobolograms for selected drug and co-drug by list of cell lines
@@ -1706,6 +1717,7 @@ heatmap_combo_with_isoref_panel_common <- function(
 #'
 #' @inheritParams heatmap_combo_with_isoref_panel
 #' @inheritSection heatmap_combo_metrics Concentration unit
+#' @inheritSection heatmap_combo_metrics Errors
 #'
 #' @return \code{ggplot} object containing panel with heatmaps for fitted values and reference data
 #'    for isobolograms for selected drug and co-drug by list of cell lines
@@ -2184,6 +2196,10 @@ transform_log_conc <- function(conc_vec) {
 #' the name of the drug and the unit of its concentrations, read from the rows of \code{dt_excess}
 #' (see \code{.get_axis_units}); the unit follows the drug when the axes are swapped. The
 #' concentrations of a drug on one axis have one unit.
+#'
+#' @section Errors:
+#' The concentrations of a drug in more than one unit are an error of class
+#' \code{gDRplots_mixed_units}, raised by \code{.get_axis_units}.
 #'
 #' @param dt_excess data.table with the rows of one drug pair that the heatmap draws, with the
 #'    drug name columns and the unit columns of both drugs

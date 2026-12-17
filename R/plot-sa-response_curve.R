@@ -51,6 +51,12 @@
 #' \code{gDRutils::get_drug_units()}, given when the table is made. The unit is written with the
 #' micro sign by \code{gDRutils::format_unit()}.
 #'
+#' @section Errors:
+#' A curve with more than one unit is an error of class \code{gDRplots_mixed_units} (also of classes
+#' \code{error} and \code{condition}), with a message that asks for a conversion
+#' (\code{gDRutils::convert_concentration()}). A caller can handle this case with
+#' \code{tryCatch(..., gDRplots_mixed_units = function(e) ...)}; any other error is not of this class.
+#'
 #' @return \code{ggplot} object containing plot of dose-response curves
 #'
 #' @keywords single-agent_plots
@@ -364,6 +370,7 @@ plot_dose_response_sa <- function(dt_metrics,
 #'
 #' @inheritParams plot_dose_response_sa
 #' @inheritSection plot_dose_response_sa Concentration unit
+#' @inheritSection plot_dose_response_sa Errors
 #' @param cellline_name_vec character vector with cell line names to be plotted (Cell Line Name)
 #' @param drug_name_vec character vector with drug names to be plotted (Drug Name)
 #'
@@ -467,6 +474,7 @@ plot_dose_response_sa_by_CLs <- function(dt_metrics,
 #'
 #' @inheritParams plot_dose_response_sa
 #' @inheritSection plot_dose_response_sa Concentration unit
+#' @inheritSection plot_dose_response_sa Errors
 #' @param cellline_name_vec character vector with cell line names to be plotted (Cell Line Name)
 #' @param drug_name_vec character vector with drug names to be plotted (Drug Name)
 #'
@@ -574,6 +582,7 @@ plot_dose_response_sa_by_drugs <- function(dt_metrics,
 #' @param fit_source string source name for metrics
 #' @inheritParams plot_dose_response_sa
 #' @inheritSection plot_dose_response_sa Concentration unit
+#' @inheritSection plot_dose_response_sa Errors
 #'
 #' @return \code{ggplot} object containing plot of dose-response curves (observed and fitted values)
 #'
@@ -738,6 +747,7 @@ plot_dose_response_sa_qc <- function(dt_metrics,
 #'
 #' @inheritParams plot_dose_response_sa_qc
 #' @inheritSection plot_dose_response_sa Concentration unit
+#' @inheritSection plot_dose_response_sa Errors
 #' @param d_names character vector with drug names to be plotted (Drug Name);
 #'    if NULL - all available drugs will be plotted
 #'

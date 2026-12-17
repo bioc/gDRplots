@@ -425,6 +425,8 @@ test_that("plot_dose_response_combo plots micromolar for a table without unit co
   pair <- mixed[["DrugName"]] == drugs[1] & mixed[["CellLineName"]] == cl_name
   mixed[pair & Concentration > 0.5, Concentration_unit := "uM"]
   expect_error(plot_dose_response_combo(mixed, drugs[1], drugs[2], cl_name), "convert_concentration")
+  expect_error(plot_dose_response_combo(mixed, drugs[1], drugs[2], cl_name), class = "gDRplots_mixed_units")
+  expect_error(plot_dose_response_combo_panel(mixed, cl_name, drugs), class = "gDRplots_mixed_units")
 })
 
 test_that("plot_dose_response_combo_panel labels the shared axis and the legend with the units", {

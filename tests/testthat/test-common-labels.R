@@ -132,6 +132,34 @@ test_that(".get_axis_units refuses a unit that is not known", {
                "unknown concentration unit")
 })
 
+test_that(".get_axis_units gives the error of mixed units the class gDRplots_mixed_units", {
+  dt_mixed <- data.table::copy(dt_units)
+  dt_mixed[2, Concentration_unit := "uM"]
+  # one curve with two units, with and without groups, and one axis of the sum of two concentrations
+  expect_error(.get_axis_units(dt_mixed, by = "DrugName"), class = "gDRplots_mixed_units")
+  expect_error(.get_axis_units(dt_units), class = "gDRplots_mixed_units")
+  expect_error(.get_axis_units(dt_units[DrugName == "A"], roles = both_slots, by = "DrugName"),
+               class = "gDRplots_mixed_units")
+
+  # the class has the usual parents, and the message and the empty call are those of a plain error
+  cnd <- tryCatch(.get_axis_units(dt_mixed, by = "DrugName"), error = function(e) e)
+  expect_identical(class(cnd), c("gDRplots_mixed_units", "error", "condition"))
+  expect_null(conditionCall(cnd))
+  msg <- conditionMessage(cnd)
+  expect_match(msg, "^the concentrations drawn along one curve or one axis are in more than one unit: ")
+  expect_match(msg, "'A' \\(nM, uM\\)\\. Convert them to one unit with gDRutils::convert_concentration\\(\\)")
+
+  # a handler of the class catches this error and no other one
+  handle <- function(expr) tryCatch(expr, gDRplots_mixed_units = function(e) "mixed")
+  expect_identical(handle(.get_axis_units(dt_mixed, by = "DrugName")), "mixed")
+  expect_error(handle(.get_axis_units(data.table::data.table(Concentration_unit = c("nM", "furlong")))),
+               "unknown concentration unit")
+  expect_error(handle(.get_axis_units(dt_units, by = "no_such_column")), "no_such_column")
+  expect_error(handle(.get_axis_units(dt_units, roles = "concentration4")), "roles")
+  # one unit for each curve is no error
+  expect_identical(handle(.get_axis_units(dt_units, by = "DrugName")), c("nM", "uM"))
+})
+
 test_that(".get_axis_units warns once per session about a table without unit columns", {
   local_units_warning_reset()
   default_unit <- gDRutils::get_default_concentration_unit()
@@ -214,6 +242,33 @@ test_that(".get_conc_axis_ticks keeps the number of ticks and refuses a range th
   expect_error(.get_conc_axis_ticks(c(NA_real_, 1)), "view")
   expect_error(.get_conc_axis_ticks(c(-1, 1, 2)), "view")
   expect_error(.get_conc_axis_ticks(c(-1, 1), max_ticks = 1), "max_ticks")
+})
+
+test_that(".get_conc_axis_ticks ends on the last decade when it thins the ticks", {
+  # 8 decades in 3 ticks: every third decade, counted back from 100
+  thin <- .get_conc_axis_ticks(c(-5, 2), max_ticks = 3L)
+  expect_equal(thin$breaks, c(-4, -1, 2))
+  expect_identical(thin$labels, c("1e-4", "0.1", "100"))
+
+  # other strides and ranges, the last decade being the last one of the range
+  expect_equal(.get_conc_axis_ticks(c(-5, 2), max_ticks = 4L)$breaks, c(-4, -2, 0, 2))
+  expect_equal(.get_conc_axis_ticks(c(-5, 2), max_ticks = 2L)$breaks, c(-2, 2))
+  expect_equal(.get_conc_axis_ticks(c(-5, 4), max_ticks = 4L)$breaks, c(-5, -2, 1, 4))
+  expect_equal(.get_conc_axis_ticks(c(-7.5, 5.5), max_ticks = 5L)$breaks, c(-7, -4, -1, 2, 5))
+
+  # a wide range ends on the last decade, with an even stride and not more ticks than allowed
+  wide <- .get_conc_axis_ticks(c(-300, 300))
+  expect_equal(max(wide$breaks), 300)
+  expect_lte(length(wide$breaks), 15L)
+  expect_length(unique(diff(wide$breaks)), 1L)
+  narrow <- .get_conc_axis_ticks(c(-300, 300), max_ticks = 5L)
+  expect_equal(max(narrow$breaks), 300)
+  expect_lte(length(narrow$breaks), 5L)
+
+  # no thinning, no change: all the decades from the first to the last
+  expect_equal(.get_conc_axis_ticks(c(-5, 2), max_ticks = 8L)$breaks, -5:2)
+  expect_equal(.get_conc_axis_ticks(c(-5, 9))$breaks, -5:9)
+  expect_equal(.get_conc_axis_ticks(c(-0.5, 4.5), max_ticks = 10L)$breaks, -5:4)
 })
 
 test_that(".get_normalization_label reads the label of the experiment type, and falls back", {

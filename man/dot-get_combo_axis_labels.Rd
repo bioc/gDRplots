@@ -25,4 +25,10 @@ the name of the drug and the unit of its concentrations, read from the rows of \
 (see \code{.get_axis_units}); the unit follows the drug when the axes are swapped. The
 concentrations of a drug on one axis have one unit.
 }
+\section{Errors}{
+
+The concentrations of a drug in more than one unit are an error of class
+\code{gDRplots_mixed_units}, raised by \code{.get_axis_units}.
+}
+
 \keyword{internal}

@@ -44,6 +44,12 @@
 #' with one warning of class \code{gDRplots_units_assumed} (also of class \code{gDR_units_assumed})
 #' per R session. When nothing is drawn, the unit is the default unit.
 #'
+#' @section Errors:
+#' A group with more than one unit is an error of class \code{gDRplots_mixed_units} (also of
+#' classes \code{error} and \code{condition}). The plot functions of the package that draw
+#' concentrations pass it on, so that a caller can handle this case with
+#' \code{tryCatch(..., gDRplots_mixed_units = function(e) ...)} and let any other error stop.
+#'
 #' @param dt_drawn data.table, or a list of data.tables (\code{NULL} elements are skipped; \code{NULL}
 #'   is a list without tables), with the rows that are drawn on the axis
 #' @param roles character vector with the identifier roles of the concentrations that are on the
@@ -126,11 +132,14 @@
   group_units <- lapply(split(unit, factor(group, levels = unique(group))), unique)
   mixed <- group_units[lengths(group_units) > 1L]
   if (length(mixed)) {
-    stop(sprintf(
-      paste0("the concentrations drawn along one curve or one axis are in more than one unit: %s. ",
-             "Convert them to one unit with gDRutils::convert_concentration() before the table is plotted."),
-      toString(sprintf("'%s' (%s)", names(mixed), vapply(mixed, toString, character(1))))
-    ), call. = FALSE)
+    stop(structure(
+      class = c("gDRplots_mixed_units", "error", "condition"),
+      list(message = sprintf(
+        paste0("the concentrations drawn along one curve or one axis are in more than one unit: %s. ",
+               "Convert them to one unit with gDRutils::convert_concentration() before the table is plotted."),
+        toString(sprintf("'%s' (%s)", names(mixed), vapply(mixed, toString, character(1))))
+      ), call = NULL)
+    ))
   }
   sort(unique(unit), method = "radix")
 }
@@ -166,7 +175,8 @@
 #'
 #' The ticks are the decades from 1e-5 to 100 and the decades beyond them that the range of the
 #' data reaches, as the concentrations of a unit smaller than micromolar do. A range of more than
-#' \code{max_ticks} decades has every n-th decade, so that the axis stays readable. The labels
+#' \code{max_ticks} decades has every n-th decade, counted back from the last decade, so that the
+#' axis stays readable and ends on the highest decade of the range. The labels
 #' have one scheme: the decades from 0.001 to 100 are written as decimal numbers and all the
 #' others as powers of ten (\code{1e-5}, \code{1e3}).
 #'
@@ -188,7 +198,9 @@
   checkmate::assert_int(max_ticks, lower = 2L)
   decades <- seq(min(-5, ceiling(view[1])), max(2, floor(view[2])))
   if (length(decades) > max_ticks) {
-    decades <- decades[seq(1L, length(decades), by = ceiling(length(decades) / max_ticks))]
+    # the stride counts back from the last decade, so that the axis ends on it
+    stride <- ceiling(length(decades) / max_ticks)
+    decades <- decades[rev(seq(length(decades), 1L, by = -stride))]
   }
   labels <- vapply(decades, function(decade) {
     if (decade >= -3 && decade <= 2) {

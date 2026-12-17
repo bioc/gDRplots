@@ -55,6 +55,13 @@
 #' session; see \code{\link{plot_dose_response_sa}}. The unit is assumed in the same way when only
 #' one of \code{dt_metrics} and \code{dt_average} has the unit columns.
 #'
+#' @section Errors:
+#' A co-dilution pair whose concentrations are in more than one unit, as when its drugs have
+#' different units, is an error of class \code{gDRplots_mixed_units} (also of classes \code{error}
+#' and \code{condition}), with a message that asks for a conversion
+#' (\code{gDRutils::convert_concentration()}). A caller can handle this case with
+#' \code{tryCatch(..., gDRplots_mixed_units = function(e) ...)}; any other error is not of this class.
+#'
 #' @return \code{patchwork} object with one panel per cell line
 #'
 #' @keywords combo_plots
