@@ -355,3 +355,112 @@ test_that(".get_combo_curves_colors works as expected", {
   expect_error(.get_combo_curves_colors(c("0.001", "0.01", "1")),
                "Assertion on 'ls_conc_2' failed: Must be of type 'factor'")
 })
+
+# the labels of the concentration axes and of the response axis
+combo_unit_average <- function(by_drug = NULL, unit = "uM", name = "combo_matrix") {
+  se <- gDRutils::get_synthetic_data(name)[[combo_name]]
+  get_unit_tables(se, "Averaged", unit = unit, by_drug = by_drug)$Averaged
+}
+# the table without the highest dose of drug 1 for one pair: drug 2 has more dose levels
+without_top_dose <- function(dt, drug1, drug2, cl) {
+  pair <- dt[DrugName == drug1 & DrugName_2 == drug2 & CellLineName == cl]
+  dt[!(DrugName == drug1 & DrugName_2 == drug2 & CellLineName == cl & Concentration == max(pair[["Concentration"]]))]
+}
+
+test_that("plot_dose_response_combo labels each axis with the unit of its own drug", {
+  drugs <- c("drug_011", "drug_021")
+  cl_name <- "cellline_BC"
+  dt_average <- combo_unit_average(by_drug = c(G00011 = "nM", G00021 = "pM"))
+  dt_fewer <- without_top_dose(dt_average, drugs[1], drugs[2], cl_name)
+  call_plot <- function(dt, ...) plot_dose_response_combo(dt, drugs[1], drugs[2], cl_name, ...)
+
+  # drug 1 is on the x-axis and drug 2 in the legend
+  plt <- call_plot(dt_average)
+  expect_identical(plt[["labels"]][["x"]], "drug_011 [nM]")
+  expect_identical(plt[["labels"]][["colour"]], "drug_021 [pM]")
+  expect_identical(plt[["labels"]][["y"]], "GR")
+  # the drug with more dose levels is moved to the x-axis, and its unit with it
+  plt <- call_plot(dt_fewer)
+  expect_identical(plt[["labels"]][["x"]], "drug_021 [pM]")
+  expect_identical(plt[["labels"]][["colour"]], "drug_011 [nM]")
+
+  # the unit columns change the labels only
+  for (dt in list(dt_average, dt_fewer)) {
+    expect_identical(ggplot2::ggplot_build(call_plot(dt))$data,
+                     ggplot2::ggplot_build(call_plot(drop_unit_columns(dt)))$data)
+  }
+
+  # the unit of a drug that is stored in the table, not the one of its position
+  dt_other <- combo_unit_average(by_drug = c(G00011 = "mg/mL", G00021 = "uM"))
+  plt <- call_plot(dt_other)
+  expect_identical(plt[["labels"]][["x"]], "drug_011 [mg/mL]")
+  expect_identical(plt[["labels"]][["colour"]], "drug_021 [\U00B5M]")
+
+  # the label of the response
+  expect_identical(call_plot(dt_average, normalization_type = "RV",
+                             experiment_type = combo_name)[["labels"]][["y"]], registry_label(combo_name, "RV"))
+  expect_identical(call_plot(dt_average, experiment_type = combo_key)[["labels"]][["y"]],
+                   registry_label(combo_name, "GR"))
+  expect_warning(plt <- call_plot(dt_average, experiment_type = "no-such-type"), "not registered")
+  expect_identical(plt[["labels"]][["y"]], "GR")
+  expect_error(call_plot(dt_average, experiment_type = 1), "experiment_type")
+})
+
+test_that("plot_dose_response_combo plots micromolar for a table without unit columns, and refuses two units", {
+  drugs <- c("drug_011", "drug_021")
+  cl_name <- "cellline_BC"
+  dt_average <- combo_unit_average(by_drug = c(G00011 = "nM", G00021 = "pM"))
+  no_units <- drop_unit_columns(dt_average)
+
+  local_units_warning_reset()
+  cnd <- get_first_warning(plot_dose_response_combo(no_units, drugs[1], drugs[2], cl_name))
+  expect_true(inherits(cnd, "gDRplots_units_assumed"))
+  plt <- suppressWarnings(plot_dose_response_combo(no_units, drugs[1], drugs[2], cl_name))
+  expect_identical(plt[["labels"]][["x"]], "drug_011 [\U00B5M]")
+  expect_identical(plt[["labels"]][["colour"]], "drug_021 [\U00B5M]")
+  expect_warning(plot_dose_response_combo(no_units, drugs[1], drugs[2], cl_name), NA)
+
+  # a table with a drug in two units has no axis of one unit
+  mixed <- data.table::copy(dt_average)
+  pair <- mixed[["DrugName"]] == drugs[1] & mixed[["CellLineName"]] == cl_name
+  mixed[pair & Concentration > 0.5, Concentration_unit := "uM"]
+  expect_error(plot_dose_response_combo(mixed, drugs[1], drugs[2], cl_name), "convert_concentration")
+})
+
+test_that("plot_dose_response_combo_panel labels the shared axis and the legend with the units", {
+  cl_name <- "cellline_IB"
+  d_names <- c("drug_001", "drug_002")
+  by_drug <- c(G00001 = "nM", G00002 = "uM", G00021 = "pM", G00026 = "pM", G00031 = "mM")
+  dt_average <- combo_unit_average(by_drug = by_drug)
+  call_plot <- function(dt, ...) plot_dose_response_combo_panel(dt, cl_name, d_names, ...)
+
+  # the drugs on the x-axes, and the co-treatment drugs in the legend: each unit once
+  plt <- call_plot(dt_average)
+  expect_identical(plt[["labels"]][["x"]], "Concentration [nM, \U00B5M]")
+  expect_identical(plt[["labels"]][["colour"]], "Co-treatment [mM, pM]")
+  expect_identical(plt[["labels"]][["y"]], "GR")
+
+  # the drug with more dose levels is on the x-axis of its pair: the pair of drug_001 and drug_021 is moved
+  dt_fewer <- without_top_dose(dt_average, "drug_001", "drug_021", cl_name)
+  plt <- call_plot(dt_fewer)
+  expect_identical(plt[["labels"]][["x"]], "Concentration [nM, pM, \U00B5M]")
+  expect_identical(plt[["labels"]][["colour"]], "Co-treatment [mM, nM, pM]")
+
+  # one drug of the panel
+  plt <- plot_dose_response_combo_panel(dt_average, cl_name, "drug_002")
+  expect_identical(plt[["labels"]][["x"]], "Concentration [\U00B5M]")
+  expect_identical(plt[["labels"]][["colour"]], "Co-treatment [mM, pM]")
+
+  # the label of the response, and the curves that are the same with and without the unit columns
+  expect_identical(call_plot(dt_average, experiment_type = combo_name)[["labels"]][["y"]],
+                   registry_label(combo_name, "GR"))
+  expect_identical(ggplot2::ggplot_build(call_plot(dt_fewer))$data,
+                   ggplot2::ggplot_build(call_plot(drop_unit_columns(dt_fewer)))$data)
+  expect_warning(plt <- call_plot(dt_average, experiment_type = "no-such-type"), "not registered")
+  expect_error(call_plot(dt_average, experiment_type = 1), "experiment_type")
+
+  # a table without the unit columns is plotted in micromolar
+  plt <- call_plot(drop_unit_columns(dt_average))
+  expect_identical(plt[["labels"]][["x"]], "Concentration [\U00B5M]")
+  expect_identical(plt[["labels"]][["colour"]], "Co-treatment [\U00B5M]")
+})

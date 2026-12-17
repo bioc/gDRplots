@@ -12,10 +12,10 @@
 #' \code{\link{plot_dose_response_combo}}.
 #'
 #' @param dt_metrics data.table representing data from the \code{Metrics} assay,
-#'    outputted by \code{gDRutils::convert_se_assay_to_dt(se, "Metrics")}
+#'    outputted by \code{gDRutils::convert_se_assay_to_dt(se, "Metrics", include_units = TRUE)}
 #'    and combination \code{SummarizedExperiment}
 #' @param dt_average data.table representing data from the \code{Averaged} assay,
-#'    outputted by \code{gDRutils::convert_se_assay_to_dt(se, "Averaged")}
+#'    outputted by \code{gDRutils::convert_se_assay_to_dt(se, "Averaged", include_units = TRUE)}
 #'    and combination \code{SummarizedExperiment}
 #' @param drug1_name string with the name of drug 1 of the pair (identifier \code{DrugName})
 #' @param drug2_name string with the name of drug 2 of the pair (identifier \code{DrugName_2})
@@ -38,14 +38,33 @@
 #'    (the highest fixed concentration).
 #' @param fit_source string source name for metrics
 #' @param ncol integer number of columns of panels
+#' @param experiment_type string with the name or the key of an experiment type registered in gDRutils
+#'    (for example \code{"combination"} or \code{"combo"}), to label the response axis with the label that
+#'    the type declares for \code{normalization_type}; see \code{\link{plot_dose_response_sa}}
+#'
+#' @section Concentration unit:
+#' The units are read from the unit columns of \code{dt_metrics} and \code{dt_average}
+#' (\code{gDRutils::get_unit_columns(c("concentration", "concentration2"))}), which
+#' \code{gDRutils::convert_se_assay_to_dt(se, assay_name, include_units = TRUE)} adds from the units
+#' that are stored with \code{se}. The label of the concentration axis has the unit of the drug that
+#' is diluted: the diluted drug of a co-treatment, and each drug alone of a co-dilution. The title of
+#' the legend of a co-treatment has the unit of the fixed drug. A co-dilution pair is drawn along
+#' the sum of both concentrations, which needs one unit: a pair whose drugs have different units is
+#' an error that asks for a conversion (\code{gDRutils::convert_concentration()}). The numbers are
+#' not converted. A table without the unit columns is plotted as micromolar, with one warning per R
+#' session; see \code{\link{plot_dose_response_sa}}. The unit is assumed in the same way when only
+#' one of \code{dt_metrics} and \code{dt_average} has the unit columns.
 #'
 #' @return \code{patchwork} object with one panel per cell line
 #'
 #' @keywords combo_plots
 #' @examples
 #' se <- gDRutils::get_synthetic_data("combo_2dose_nonoise")[[gDRutils::get_supported_experiments("combo")]]
-#' dt_metrics <- gDRutils::convert_se_assay_to_dt(se, "Metrics")
-#' dt_average <- gDRutils::convert_se_assay_to_dt(se, "Averaged")
+#' rd <- SummarizedExperiment::rowData(se)
+#' drugs <- unique(c(rd[["Gnumber"]], rd[["Gnumber_2"]]))
+#' se <- gDRutils::set_drug_units(se, stats::setNames(rep("uM", length(drugs)), drugs))
+#' dt_metrics <- gDRutils::convert_se_assay_to_dt(se, "Metrics", include_units = TRUE)
+#' dt_average <- gDRutils::convert_se_assay_to_dt(se, "Averaged", include_units = TRUE)
 #' plot_dose_response_combo_series(dt_metrics,
 #'                                 dt_average,
 #'                                 drug1_name = "drug_002",
@@ -55,8 +74,11 @@
 #'                                 normalization_type = "RV")
 #'
 #' se <- gDRutils::get_synthetic_data("combo_matrix_small")[[gDRutils::get_supported_experiments("combo")]]
-#' dt_metrics <- gDRutils::convert_se_assay_to_dt(se, "Metrics")
-#' dt_average <- gDRutils::convert_se_assay_to_dt(se, "Averaged")
+#' rd <- SummarizedExperiment::rowData(se)
+#' drugs <- unique(c(rd[["Gnumber"]], rd[["Gnumber_2"]]))
+#' se <- gDRutils::set_drug_units(se, stats::setNames(rep("uM", length(drugs)), drugs))
+#' dt_metrics <- gDRutils::convert_se_assay_to_dt(se, "Metrics", include_units = TRUE)
+#' dt_average <- gDRutils::convert_se_assay_to_dt(se, "Averaged", include_units = TRUE)
 #' plot_dose_response_combo_series(dt_metrics,
 #'                                 dt_average,
 #'                                 drug1_name = "drug_004",
@@ -78,7 +100,8 @@ plot_dose_response_combo_series <- function(dt_metrics,
                                             normalization_type = "GR",
                                             colors_vec = NULL,
                                             fit_source = "gDR",
-                                            ncol = 3L) { # nolint undesirable_function_linter.
+                                            ncol = 3L,  # nolint undesirable_function_linter.
+                                            experiment_type = NULL) {
 
   drug_name <- gDRutils::get_env_identifiers("drug_name")
   drug_name_2 <- gDRutils::get_env_identifiers("drug_name2")
@@ -99,6 +122,7 @@ plot_dose_response_combo_series <- function(dt_metrics,
   checkmate::assert_character(colors_vec, null.ok = TRUE)
   checkmate::assert_string(fit_source)
   checkmate::assert_int(ncol, lower = 1) # nolint undesirable_function_linter.
+  checkmate::assert_string(experiment_type, null.ok = TRUE)
   metrics_cols <- c(drug_name, drug_name_2, cellline_name, "normalization_type", "fit_source",
                     "dilution_drug", "cotrt_value")
   if (layout == "codilution") {
@@ -120,17 +144,29 @@ plot_dose_response_combo_series <- function(dt_metrics,
                                   drug2_name = drug2_name,
                                   id_cols = id_cols)
   if (layout == "codilution") {
+    # the pair is drawn along the sum of both concentrations, so both drugs need one unit
+    .get_axis_units(pair_tables,
+                    roles = c("concentration", "concentration2"),
+                    by = c(drug_name, drug_name_2))
     series <- .get_codilution_series(pair_tables = pair_tables,
                                      drug1_name = drug1_name,
                                      drug2_name = drug2_name,
                                      target_ratio = ratio,
                                      id_cols = id_cols)
   } else {
+    # the title of the legend has the unit of the fixed drug, read before the series are built from the tables
+    fixed_role <- if (fixed_drug == "drug_2") {
+      "concentration2"
+    } else {
+      "concentration"
+    }
+    fixed_unit <- .get_axis_units(pair_tables, roles = fixed_role, by = c(drug_name, drug_name_2))
     series <- .get_cotreatment_series(pair_tables = pair_tables,
                                       drug1_name = drug1_name,
                                       drug2_name = drug2_name,
                                       fixed_drug = fixed_drug,
-                                      id_cols = id_cols)
+                                      id_cols = id_cols,
+                                      fixed_unit = fixed_unit)
   }
   if (is.null(colors_vec)) {
     colors_vec <- series$colors
@@ -166,7 +202,8 @@ plot_dose_response_combo_series <- function(dt_metrics,
                           normalization_type = normalization_type,
                           colors_vec = colors_vec,
                           fit_source = fit_source,
-                          keep_all_groups = TRUE)
+                          keep_all_groups = TRUE,
+                          experiment_type = experiment_type)
   })
   patchwork::wrap_plots(plots, ncol = ncol) + # nolint undesirable_function_linter.
     patchwork::plot_layout(guides = "collect") &
@@ -203,7 +240,9 @@ plot_dose_response_combo_series <- function(dt_metrics,
 #'
 #' Builds single-agent style tables with three curves, each under its own drug name: drug 1
 #' alone, drug 2 alone and the pair at one dose ratio along the total concentration of both
-#' drugs.
+#' drugs. The unit columns of drug 2 alone are those of drug 2, in the columns of drug 1, like its
+#' concentrations. The pair has the unit of drug 1, which is the unit of drug 2: the total
+#' concentration needs one unit, which \code{plot_dose_response_combo_series} checks.
 #'
 #' @param pair_tables list with the \code{metrics} and \code{averaged} rows of the pair,
 #'    from \code{.get_pair_tables}
@@ -262,7 +301,7 @@ plot_dose_response_combo_series <- function(dt_metrics,
 
   dt_met_drug_1 <- dt_met_pair[dilution_drug == "drug_1" & cotrt_value == 0]
   dt_met_drug_2 <- dt_met_pair[dilution_drug == "drug_2" & cotrt_value == 0]
-  data.table::set(dt_met_drug_2, j = drug_name, value = dt_met_drug_2[[drug_name_2]])
+  .copy_drug_2_to_drug_1(dt_met_drug_2, id_cols, c("drug_name", "unit"))
   dt_met_codil <- dt_met_pair[is_codil & ratio_key(dt_met_pair[["ratio"]]) == target_key]
   data.table::set(dt_met_codil, j = drug_name, value = pair_label)
 
@@ -270,8 +309,7 @@ plot_dose_response_combo_series <- function(dt_metrics,
   conc_2_vec <- dt_avg_pair[[conc_2]]
   dt_avg_drug_1 <- dt_avg_pair[conc_1_vec > 0 & conc_2_vec == 0]
   dt_avg_drug_2 <- dt_avg_pair[conc_1_vec == 0 & conc_2_vec > 0]
-  data.table::set(dt_avg_drug_2, j = drug_name, value = dt_avg_drug_2[[drug_name_2]])
-  data.table::set(dt_avg_drug_2, j = conc, value = dt_avg_drug_2[[conc_2]])
+  .copy_drug_2_to_drug_1(dt_avg_drug_2, id_cols, c("drug_name", "conc", "unit"))
   on_ratio <- conc_1_vec > 0 & conc_2_vec > 0
   on_ratio[on_ratio] <- ratio_key(conc_2_vec[on_ratio] / conc_1_vec[on_ratio]) == target_key
   dt_avg_codil <- dt_avg_pair[on_ratio]
@@ -300,6 +338,8 @@ plot_dose_response_combo_series <- function(dt_metrics,
 #'    \code{"drug_2"}
 #' @param id_cols named list with the identifier columns \code{drug_name}, \code{drug_name_2},
 #'    \code{conc} and \code{conc_2}
+#' @param fixed_unit string with the unit of the fixed drug, for the legend title; the default unit
+#'    by default
 #'
 #' @return list with
 #' \itemize{
@@ -317,7 +357,8 @@ plot_dose_response_combo_series <- function(dt_metrics,
                                     drug1_name,
                                     drug2_name,
                                     fixed_drug,
-                                    id_cols) {
+                                    id_cols,
+                                    fixed_unit = gDRutils::get_default_concentration_unit()) {
   drug_name <- id_cols$drug_name
   conc <- id_cols$conc
   conc_2 <- id_cols$conc_2
@@ -345,7 +386,9 @@ plot_dose_response_combo_series <- function(dt_metrics,
     fixed_conc <- dt_avg_series[[conc_2]]
   } else {
     fixed_conc <- dt_avg_series[[conc]]
-    data.table::set(dt_avg_series, j = conc, value = dt_avg_series[[conc_2]])
+    # the concentrations and the units of the diluted drug 2 are in the columns of drug 1
+    .copy_drug_2_to_drug_1(dt_avg_series, id_cols, c("conc", "unit"))
+    .copy_drug_2_to_drug_1(dt_met_series, id_cols, "unit")
   }
   # fixed concentrations of the averaged values and of the fits are the same numbers
   # up to floating point, so they are matched after rounding
@@ -358,5 +401,45 @@ plot_dose_response_combo_series <- function(dt_metrics,
        averaged = dt_avg_series,
        labels = dose_labels,
        colors = unname(dose_colors),
-       legend_title = bquote(.(fixed_name) ~ "[" ~ mu * M ~ "]"))
+       legend_title = .get_conc_axis_label(fixed_name, fixed_unit))
+}
+
+#' Copy columns of drug 2 into the columns of drug 1
+#'
+#' A curve of drug 2 alone, or of a diluted drug 2, is drawn like a curve of drug 1: along the
+#' concentration column, with the unit of its drug. The columns are changed by reference, and a
+#' column that \code{dt_series} does not have is left out (a table without unit columns has none).
+#'
+#' @param dt_series data.table with the columns of both drugs; changed by reference
+#' @param id_cols named list with the identifier columns \code{drug_name}, \code{drug_name_2},
+#'    \code{conc} and \code{conc_2}
+#' @param what character vector with the columns to copy, from \code{"drug_name"} (the name),
+#'    \code{"conc"} (the concentration) and \code{"unit"} (the unit and its source,
+#'    \code{gDRutils::get_unit_columns()})
+#'
+#' @return \code{dt_series}, invisibly
+#'
+#' @keywords internal
+.copy_drug_2_to_drug_1 <- function(dt_series,
+                                   id_cols,
+                                   what) {
+  checkmate::assert_data_table(dt_series)
+  checkmate::assert_subset(what, c("drug_name", "conc", "unit"))
+  unit_cols <- gDRutils::get_unit_columns(c("concentration", "concentration2"))
+  from_to <- list(
+    drug_name = c(id_cols$drug_name_2, id_cols$drug_name),
+    conc = c(id_cols$conc_2, id_cols$conc),
+    unit = c(unit_cols$unit[["concentration2"]], unit_cols$unit[["concentration"]]),
+    unit_source = c(unit_cols$unit_source[["concentration2"]], unit_cols$unit_source[["concentration"]])
+  )
+  if ("unit" %in% what) {
+    what <- c(what, "unit_source")
+  }
+  for (key in what) {
+    columns <- from_to[[key]]
+    if (all(columns %in% names(dt_series))) {
+      data.table::set(dt_series, j = columns[[2L]], value = dt_series[[columns[[1L]]]])
+    }
+  }
+  invisible(dt_series)
 }

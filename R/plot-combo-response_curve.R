@@ -1,7 +1,7 @@
 #' Plot drug response curves for combo data
 #'
 #' @param dt_average data.table representing data from the \code{Averaged} assay,
-#'    outputted by \code{gDRutils::convert_se_assay_to_dt(se, "Averaged")}
+#'    outputted by \code{gDRutils::convert_se_assay_to_dt(se, "Averaged", include_units = TRUE)}
 #'    and combo \code{SummarizedExperiment}
 #' @param drug1_name string with drug name to be plotted (identifiers \code{DrugName})
 #' @param drug2_name string with co-drug name to be plotted (identifiers \code{DrugName_2})
@@ -13,6 +13,19 @@
 #'    and the last one - to the max of \code{Concentration_2}; the default is the orange-black palette
 #' @param split_by_conc split_by_conc logical flag indicating whether curves
 #'    for \code{Concentration_2} should be plotted on a single plot or separately
+#' @param experiment_type string with the name or the key of an experiment type registered in gDRutils
+#'    (for example \code{"combination"} or \code{"combo"}), to label the response axis with the label that
+#'    the type declares for \code{normalization_type}; see \code{\link{plot_dose_response_sa}}
+#'
+#' @section Concentration unit:
+#' The label of the x-axis has the unit of the drug on the x-axis and the title of the legend has
+#' the unit of the other drug. Both are read from the unit columns of \code{dt_average}
+#' (\code{gDRutils::get_unit_columns(c("concentration", "concentration2"))}), which
+#' \code{gDRutils::convert_se_assay_to_dt(se, "Averaged", include_units = TRUE)} adds from the units
+#' that are stored with \code{se}. The two drugs of a pair can have different units. The unit
+#' follows its drug when the drug with more dose levels is moved to the x-axis. The numbers are not
+#' converted. A table without the unit columns is plotted as micromolar, with one warning per R
+#' session; see \code{\link{plot_dose_response_sa}}.
 #'
 #' @return \code{ggplot} object containing plot with dose-response curves for combo data
 #'
@@ -20,7 +33,10 @@
 #' @examples
 #' mae <- gDRutils::get_synthetic_data("combo_matrix")
 #' se <- mae[[gDRutils::get_supported_experiments("combo")]]
-#' dt_average <- gDRutils::convert_se_assay_to_dt(se, "Averaged")
+#' rd <- SummarizedExperiment::rowData(se)
+#' drugs <- unique(c(rd[["Gnumber"]], rd[["Gnumber_2"]]))
+#' se <- gDRutils::set_drug_units(se, stats::setNames(rep("uM", length(drugs)), drugs))
+#' dt_average <- gDRutils::convert_se_assay_to_dt(se, "Averaged", include_units = TRUE)
 #'
 #' cl_name <- "cellline_BC"
 #' drug1_name <- "drug_011"
@@ -44,6 +60,13 @@
 #'                          normalization_type = "RV",
 #'                          colors_vec = c("lightblue", "darkblue"))
 #'
+#' # the label of the normalization type
+#' plot_dose_response_combo(dt_average = dt_average,
+#'                          drug1_name = drug1_name,
+#'                          drug2_name = drug2_name,
+#'                          cl_name = cl_name,
+#'                          experiment_type = gDRutils::get_supported_experiments("combo"))
+#'
 #' @export
 plot_dose_response_combo <- function(dt_average,
                                      drug1_name,
@@ -51,7 +74,8 @@ plot_dose_response_combo <- function(dt_average,
                                      cl_name,
                                      normalization_type = "GR",
                                      colors_vec = NULL,
-                                     split_by_conc = FALSE) {
+                                     split_by_conc = FALSE,
+                                     experiment_type = NULL) {
 
   cellline_name <- gDRutils::get_env_identifiers("cellline_name")
   clid <- gDRutils::get_env_identifiers("cellline")
@@ -59,6 +83,7 @@ plot_dose_response_combo <- function(dt_average,
   drug_name_2 <- gDRutils::get_env_identifiers("drug_name2")
   conc <- gDRutils::get_env_identifiers("concentration")
   conc_2 <- gDRutils::get_env_identifiers("concentration2")
+  unit_cols <- gDRutils::get_unit_columns(c("concentration", "concentration2"))$unit
   zero_conc_scaling_factor <-
     .get_setting("ZERO_CONC_SCALING_FACTOR")
 
@@ -72,6 +97,7 @@ plot_dose_response_combo <- function(dt_average,
   checkmate::assert_choice(normalization_type, choices = c("GR", "RV"))
   checkmate::assert_character(colors_vec, null.ok = TRUE)
   checkmate::assert_flag(split_by_conc)
+  checkmate::assert_string(experiment_type, null.ok = TRUE)
   hline_color <-
     .get_setting("HLINE_COLOR")
 
@@ -84,7 +110,7 @@ plot_dose_response_combo <- function(dt_average,
   dt_avg <- dt_average[eval(filter_expr)]
 
   # and selected cell line
-  required_cols <- c(cellline_name, drug_name, drug_name_2, conc, conc_2, "x")
+  required_cols <- c(cellline_name, drug_name, drug_name_2, conc, conc_2, "x", intersect(unit_cols, names(dt_avg)))
   dt_avg <- dt_avg[get(cellline_name) == cl_name, ][, .SD, .SDcols = required_cols]
 
   # check input data after normalization filter
@@ -102,6 +128,8 @@ plot_dose_response_combo <- function(dt_average,
   # Ensure the drug with more dose levels is on the x-axis
   n_conc_1 <- sum(unique(dt_avg[[conc]]) > 0)
   n_conc_2 <- sum(unique(dt_avg[[conc_2]]) > 0)
+  x_role <- "concentration"
+  color_role <- "concentration2"
   if (n_conc_2 > n_conc_1) {
     tmp <- dt_avg[[conc]]
     data.table::set(dt_avg, j = conc, value = dt_avg[[conc_2]])
@@ -109,7 +137,12 @@ plot_dose_response_combo <- function(dt_average,
     tmp_name <- drug1_name
     drug1_name <- drug2_name
     drug2_name <- tmp_name
+    # the unit columns stay in place, so the unit of the swapped drug is in the column of its other slot
+    x_role <- "concentration2"
+    color_role <- "concentration"
   }
+  x_units <- .get_axis_units(dt_avg, roles = x_role)
+  color_units <- .get_axis_units(dt_avg, roles = color_role)
 
   dt_avg[[conc_2]] <- factor(dt_avg[[conc_2]],
                              levels = sort(unique(dt_avg[[conc_2]])),
@@ -143,10 +176,10 @@ plot_dose_response_combo <- function(dt_average,
     ggplot2::scale_x_log10(oob = scales::squish_infinite) +
     ggplot2::scale_color_manual(values = colormap,
                                 labels = levels(ls_conc_2)) +
-    ggplot2::xlab(bquote(.(drug1_name) ~ "[" ~ mu * M ~ "]")) +
-    ggplot2::ylab(normalization_type) +
+    ggplot2::xlab(.get_conc_axis_label(drug1_name, x_units)) +
+    ggplot2::ylab(.get_normalization_label(normalization_type, experiment_type)) +
     ggplot2::ggtitle(plt_title) +
-    ggplot2::labs(color = bquote(.(drug2_name) ~ "[" ~ mu * M ~ "]")) +
+    ggplot2::labs(color = .get_conc_axis_label(drug2_name, color_units)) +
     .theme_bw() +
     ggplot2::theme(
       axis.text.x = ggplot2::element_text(size = 8, angle = 45, vjust = 1, hjust = 1),
@@ -177,6 +210,13 @@ plot_dose_response_combo <- function(dt_average,
 #' @param d_names character vector with drug names to be plotted (Drug Name);
 #'    if NULL - all available drugs will be plotted
 #'
+#' @section Concentration unit:
+#' The panels share the labels. The label of the concentration axis has the units of the drugs on the
+#' x-axes of the panels and the title of the legend has the units of the co-treatment drugs; they are
+#' read from the unit columns of \code{dt_average} as for \code{\link{plot_dose_response_combo}}.
+#' Where the drugs differ in unit, the label lists the units once each, since each curve keeps its
+#' own concentrations.
+#'
 #' @return \code{ggplot} object containing panel with plot with dose-response curves
 #'    for selected cell line by drugs
 #'
@@ -184,7 +224,10 @@ plot_dose_response_combo <- function(dt_average,
 #' @examples
 #' mae <- gDRutils::get_synthetic_data("combo_matrix")
 #' se <- mae[[gDRutils::get_supported_experiments("combo")]]
-#' dt_average <- gDRutils::convert_se_assay_to_dt(se, "Averaged")
+#' rd <- SummarizedExperiment::rowData(se)
+#' drugs <- unique(c(rd[["Gnumber"]], rd[["Gnumber_2"]]))
+#' se <- gDRutils::set_drug_units(se, stats::setNames(rep("uM", length(drugs)), drugs))
+#' dt_average <- gDRutils::convert_se_assay_to_dt(se, "Averaged", include_units = TRUE)
 #'
 #' cl_name <- "cellline_IB"
 #'
@@ -201,7 +244,8 @@ plot_dose_response_combo_panel <- function(dt_average,
                                            cl_name,
                                            d_names = NULL,
                                            normalization_type = "GR",
-                                           colors_vec = NULL) {
+                                           colors_vec = NULL,
+                                           experiment_type = NULL) {
 
   cellline_name <- gDRutils::get_env_identifiers("cellline_name")
   clid <- gDRutils::get_env_identifiers("cellline")
@@ -209,6 +253,7 @@ plot_dose_response_combo_panel <- function(dt_average,
   drug_name_2 <- gDRutils::get_env_identifiers("drug_name2")
   conc <- gDRutils::get_env_identifiers("concentration")
   conc_2 <- gDRutils::get_env_identifiers("concentration2")
+  unit_cols <- gDRutils::get_unit_columns(c("concentration", "concentration2"))$unit
   zero_conc_scaling_factor <-
     .get_setting("ZERO_CONC_SCALING_FACTOR")
   hline_color <-
@@ -220,7 +265,7 @@ plot_dose_response_combo_panel <- function(dt_average,
   checkmate::assert_character(d_names, null.ok = TRUE)
   checkmate::assert_choice(normalization_type, choices = c("GR", "RV"))
   checkmate::assert_character(colors_vec, null.ok = TRUE)
-
+  checkmate::assert_string(experiment_type, null.ok = TRUE)
 
   # panel title
   cl_clid <- unique(dt_average[get(cellline_name) == cl_name, ][[clid]])
@@ -231,7 +276,7 @@ plot_dose_response_combo_panel <- function(dt_average,
   dt_avg <- dt_average[eval(filter_expr)]
 
   # and selected cell line
-  required_cols <- c(cellline_name, drug_name, drug_name_2, conc, conc_2, "x")
+  required_cols <- c(cellline_name, drug_name, drug_name_2, conc, conc_2, "x", intersect(unit_cols, names(dt_avg)))
   dt_avg <- dt_avg[, .SD, .SDcols = required_cols]
 
   available_drugs <- unique(dt_avg[[drug_name]])
@@ -252,14 +297,19 @@ plot_dose_response_combo_panel <- function(dt_average,
   # filter data for combination cell line (drug x drug2)
   dt_avg <- dt_avg[selected_combination, on = c(cellline_name, drug_name, drug_name_2)]
 
-  # Ensure the drug with more dose levels is on the x-axis for each pair
+  # Ensure the drug with more dose levels is on the x-axis for each pair; the units of the drugs on the
+  # x-axes and of the co-treatment drugs are read from the slot that holds each drug after the swap
   pairs <- unique(dt_avg[, .SD, .SDcols = c(drug_name, drug_name_2)])
+  x_units <- character(0)
+  color_units <- character(0)
   for (i in seq_len(NROW(pairs))) {
     d1 <- pairs[[drug_name]][i]
     d2 <- pairs[[drug_name_2]][i]
     idx <- which(dt_avg[[drug_name]] == d1 & dt_avg[[drug_name_2]] == d2)
     n_conc_1 <- sum(unique(dt_avg[[conc]][idx]) > 0)
     n_conc_2 <- sum(unique(dt_avg[[conc_2]][idx]) > 0)
+    x_role <- "concentration"
+    color_role <- "concentration2"
     if (n_conc_2 > n_conc_1) {
       old_conc <- dt_avg[[conc]][idx]
       old_conc_2 <- dt_avg[[conc_2]][idx]
@@ -269,8 +319,15 @@ plot_dose_response_combo_panel <- function(dt_average,
       data.table::set(dt_avg, idx, conc_2, old_conc)
       data.table::set(dt_avg, idx, drug_name, old_d2)
       data.table::set(dt_avg, idx, drug_name_2, old_d)
+      # the unit columns stay in place
+      x_role <- "concentration2"
+      color_role <- "concentration"
     }
+    x_units <- c(x_units, .get_axis_units(dt_avg[idx], roles = x_role))
+    color_units <- c(color_units, .get_axis_units(dt_avg[idx], roles = color_role))
   }
+  x_units <- sort(unique(x_units), method = "radix")
+  color_units <- sort(unique(color_units), method = "radix")
 
   dt_avg[[conc_2]] <- factor(dt_avg[[conc_2]],
                              levels = sort(unique(dt_avg[[conc_2]])),
@@ -304,10 +361,10 @@ plot_dose_response_combo_panel <- function(dt_average,
     ggplot2::scale_x_log10(oob = scales::squish_infinite) +
     ggplot2::scale_color_manual(values = colormap,
                                 labels = levels(ls_conc_2)) +
-    ggplot2::xlab(bquote(~ "Concentration [" ~ mu * M ~ "]")) +
-    ggplot2::ylab(normalization_type) +
+    ggplot2::xlab(.get_conc_axis_label("Concentration", x_units)) +
+    ggplot2::ylab(.get_normalization_label(normalization_type, experiment_type)) +
     ggplot2::ggtitle(panel_title) +
-    ggplot2::labs(color = bquote(~ "Co-treatment [" ~ mu * M ~ "]")) +
+    ggplot2::labs(color = .get_conc_axis_label("Co-treatment", color_units)) +
     .theme_bw() +
     ggplot2::theme(
       axis.text.x = ggplot2::element_text(size = 8, angle = 45, vjust = 1, hjust = 1, margin = ggplot2::margin()),

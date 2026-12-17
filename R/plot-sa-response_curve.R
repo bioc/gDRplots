@@ -3,10 +3,10 @@
 #' @note inspired by the \code{grob_SA} function written by Marc Hafner
 #'
 #' @param dt_metrics data.table representing data from the \code{Metrics} assay,
-#'    outputted by \code{gDRutils::convert_se_assay_to_dt(se, "Metrics")}
+#'    outputted by \code{gDRutils::convert_se_assay_to_dt(se, "Metrics", include_units = TRUE)}
 #'    and single-agent \code{SummarizedExperiment}
 #' @param dt_average data.table representing data from the \code{Averaged} assay,
-#'    outputted by \code{gDRutils::convert_se_assay_to_dt(se, "Averaged")}
+#'    outputted by \code{gDRutils::convert_se_assay_to_dt(se, "Averaged", include_units = TRUE)}
 #'    and single-agent \code{SummarizedExperiment}
 #' @param selection_name string name of selected main variable - one value from column
 #'    \code{"CellLineName"} or \code{"DrugName"}
@@ -27,6 +27,29 @@
 #'   plots of the same groups have the same legend and colours; it has an effect only when
 #'   \code{group_names} is given, and an empty plot (no data for \code{selection_name}) has no
 #'   legend either way
+#' @param experiment_type string with the name or the key of an experiment type registered in gDRutils
+#'   (for example \code{"single-agent"} or \code{"sa"}; \code{gDRutils::get_supported_experiments()}
+#'   lists the built-in types), to label the response axis with the label that the type declares for
+#'   \code{normalization_type}
+#'   (\code{\link[gDRutils:get_experiment_type]{gDRutils::get_experiment_type}}); \code{NULL} (default)
+#'   labels it with \code{normalization_type}. A type that does not declare the normalization type
+#'   gives \code{normalization_type}, and a type that is not registered gives a warning and the same label.
+#'
+#' @section Concentration unit:
+#' The concentration axis shows the unit of the concentrations that are drawn. The unit is read from
+#' the unit columns of the tables (\code{gDRutils::get_unit_columns("concentration")}), which
+#' \code{gDRutils::convert_se_assay_to_dt(se, assay_name, include_units = TRUE)} adds from the units
+#' that are stored with \code{se} (\code{gDRutils::set_drug_units()}), so the unit is the one of the
+#' object that the numbers come from. The numbers are not converted. A curve has one unit. The curves
+#' of drugs with different units keep their own concentrations, and the axis lists the units once
+#' each; a drug without data is not drawn, so its unit is not listed. A table without the unit
+#' columns is plotted as micromolar (\code{gDRutils::get_default_concentration_unit()}), with one
+#' warning of class \code{gDRplots_units_assumed} per R session. The unit is assumed in the same way
+#' when only one of the two tables that are drawn, the metrics table and the averaged table, has the
+#' unit columns, so both are made with \code{include_units = TRUE}. A unit with the source
+#' \code{assumed} is drawn as it is: the warning about it is the one of
+#' \code{gDRutils::get_drug_units()}, given when the table is made. The unit is written with the
+#' micro sign by \code{gDRutils::format_unit()}.
 #'
 #' @return \code{ggplot} object containing plot of dose-response curves
 #'
@@ -34,10 +57,12 @@
 #' @examples
 #' mae <- gDRutils::get_synthetic_data("small")
 #' se <- mae[[gDRutils::get_supported_experiments("sa")]]
+#' drugs <- unique(SummarizedExperiment::rowData(se)[["Gnumber"]])
+#' se <- gDRutils::set_drug_units(se, stats::setNames(rep("uM", length(drugs)), drugs))
 #' selected_drug <- "drug_002"
 #' group_var <- "CellLineName"
-#' dt_metrics <- gDRutils::convert_se_assay_to_dt(se, "Metrics")
-#' dt_average <- gDRutils::convert_se_assay_to_dt(se, "Averaged")
+#' dt_metrics <- gDRutils::convert_se_assay_to_dt(se, "Metrics", include_units = TRUE)
+#' dt_average <- gDRutils::convert_se_assay_to_dt(se, "Averaged", include_units = TRUE)
 #' celline_names <- unique(dt_metrics[[group_var]])[1:3]
 #'
 #' plot_dose_response_sa(dt_metrics = dt_metrics,
@@ -45,6 +70,14 @@
 #'                       selection_name = selected_drug,
 #'                       group_var = group_var,
 #'                       group_names = celline_names)
+#'
+#' # the label of the normalization type
+#' plot_dose_response_sa(dt_metrics = dt_metrics,
+#'                       dt_average = dt_average,
+#'                       selection_name = selected_drug,
+#'                       group_var = group_var,
+#'                       group_names = celline_names,
+#'                       experiment_type = gDRutils::get_supported_experiments("sa"))
 #'
 #' plot_dose_response_sa(dt_metrics = dt_metrics,
 #'                       dt_average = NULL,
@@ -61,8 +94,8 @@
 #'
 #' selected_cellline <- "cellline_HB"
 #' group_var <- "DrugName"
-#' dt_metrics <- gDRutils::convert_se_assay_to_dt(se, "Metrics")
-#' dt_average <- gDRutils::convert_se_assay_to_dt(se, "Averaged")
+#' dt_metrics <- gDRutils::convert_se_assay_to_dt(se, "Metrics", include_units = TRUE)
+#' dt_average <- gDRutils::convert_se_assay_to_dt(se, "Averaged", include_units = TRUE)
 #' group_names <- unique(dt_metrics[[group_var]])[1:3]
 #'
 #' plot_dose_response_sa(dt_metrics = dt_metrics,
@@ -102,6 +135,13 @@
 #'     ggplot2::aes(linetype = group_var, color = NULL)
 #' )))
 #'
+#' # tables without the unit columns are plotted as micromolar, with one warning per R session
+#' plot_dose_response_sa(dt_metrics = gDRutils::convert_se_assay_to_dt(se, "Metrics"),
+#'                       dt_average = gDRutils::convert_se_assay_to_dt(se, "Averaged"),
+#'                       selection_name = selected_cellline,
+#'                       group_var = group_var,
+#'                       group_names = group_names)
+#'
 #' @export
 plot_dose_response_sa <- function(dt_metrics,
                                   dt_average,
@@ -113,7 +153,8 @@ plot_dose_response_sa <- function(dt_metrics,
                                   plot_averaged_flag = TRUE,
                                   plot_fit_flag = TRUE,
                                   fit_source = "gDR",
-                                  keep_all_groups = FALSE) {
+                                  keep_all_groups = FALSE,
+                                  experiment_type = NULL) {
 
   cellline_name <- gDRutils::get_env_identifiers("cellline_name")
   clid <- gDRutils::get_env_identifiers("cellline")
@@ -136,6 +177,7 @@ plot_dose_response_sa <- function(dt_metrics,
   checkmate::assert_flag(plot_fit_flag)
   checkmate::assert_string(fit_source, null.ok = TRUE)
   checkmate::assert_flag(keep_all_groups)
+  checkmate::assert_string(experiment_type, null.ok = TRUE)
 
   # check input data
   if (group_var == cellline_name) {
@@ -178,6 +220,11 @@ plot_dose_response_sa <- function(dt_metrics,
   if (all(is.na(unique(dt_avg[[conc]])))) dt_avg <- NULL
   if (!NROW(dt_met)) dt_met <- NULL
 
+  # the unit of the concentrations that are drawn: the fits and the averaged values left after the filters
+  axis_units <- .get_axis_units(list(if (plot_fit_flag) dt_met, if (plot_averaged_flag) dt_avg),
+                                roles = "concentration",
+                                by = group_var)
+
   # plot title
   if (NROW(dt_met) == 0 && NROW(dt_avg) == 0) {
     plt_title <- selection_name
@@ -212,6 +259,7 @@ plot_dose_response_sa <- function(dt_metrics,
       dt_avg[[conc]][dt_avg[[conc]] == 0] <- min_conc / zero_conc_scaling_factor
     }
     conc_range <- 0.5 * c(floor(2 * log10(min_conc) - 0.5), ceiling(2 * log10(max(max_conc)) + 0.3))
+    conc_ticks <- .get_conc_axis_ticks(conc_range)
 
     # prep fitted data
     sel_conc <- 10 ^ (seq(conc_range[1], conc_range[2], 0.05))
@@ -281,7 +329,7 @@ plot_dose_response_sa <- function(dt_metrics,
                                   limits = scale_limits,
                                   drop = !keep_all_groups) +
       ggplot2::coord_cartesian(xlim = conc_range, ylim = data_range) +
-      ggplot2::scale_x_continuous(breaks = -5:2, labels = c("1e-5", "1e-4", 10 ^ (-3:2))) +
+      ggplot2::scale_x_continuous(breaks = conc_ticks$breaks, labels = conc_ticks$labels) +
       ggplot2::scale_y_continuous(breaks = seq(-1, 1, by = 0.25))
 
 
@@ -299,8 +347,8 @@ plot_dose_response_sa <- function(dt_metrics,
   }
 
   plt <- plt +
-    ggplot2::xlab(bquote(.(conc) ~ "[" ~ mu * M ~ "]")) +
-    ggplot2::ylab(normalization_type) +
+    ggplot2::xlab(.get_conc_axis_label(conc, axis_units)) +
+    ggplot2::ylab(.get_normalization_label(normalization_type, experiment_type)) +
     ggplot2::ggtitle(plt_title) +
     .theme_bw() +
     ggplot2::theme(axis.text.x = ggplot2::element_text(size = 8, angle = 45, vjust = 1, hjust = 1),
@@ -315,6 +363,7 @@ plot_dose_response_sa <- function(dt_metrics,
 #' Plot drug response curves for single-agent data for selected call lines and drugs
 #'
 #' @inheritParams plot_dose_response_sa
+#' @inheritSection plot_dose_response_sa Concentration unit
 #' @param cellline_name_vec character vector with cell line names to be plotted (Cell Line Name)
 #' @param drug_name_vec character vector with drug names to be plotted (Drug Name)
 #'
@@ -324,8 +373,10 @@ plot_dose_response_sa <- function(dt_metrics,
 #' @examples
 #' mae <- gDRutils::get_synthetic_data("small")
 #' se <- mae[[gDRutils::get_supported_experiments("sa")]]
-#' dt_metrics <- gDRutils::convert_se_assay_to_dt(se, "Metrics")
-#' dt_average <- gDRutils::convert_se_assay_to_dt(se, "Averaged")
+#' drugs <- unique(SummarizedExperiment::rowData(se)[["Gnumber"]])
+#' se <- gDRutils::set_drug_units(se, stats::setNames(rep("uM", length(drugs)), drugs))
+#' dt_metrics <- gDRutils::convert_se_assay_to_dt(se, "Metrics", include_units = TRUE)
+#' dt_average <- gDRutils::convert_se_assay_to_dt(se, "Averaged", include_units = TRUE)
 #' cellline_name_vec <- unique(dt_metrics[["CellLineName"]])[2:5]
 #' drug_name_vec <- unique(dt_metrics[["DrugName"]])[5:7]
 #'
@@ -352,7 +403,8 @@ plot_dose_response_sa_by_CLs <- function(dt_metrics,
                                          colors_vec = NULL,
                                          plot_averaged_flag = TRUE,
                                          plot_fit_flag = TRUE,
-                                         fit_source = "gDR") {
+                                         fit_source = "gDR",
+                                         experiment_type = NULL) {
 
   checkmate::assert_data_table(dt_metrics)
   checkmate::assert_data_table(dt_average)
@@ -363,6 +415,7 @@ plot_dose_response_sa_by_CLs <- function(dt_metrics,
   checkmate::assert_flag(plot_averaged_flag)
   checkmate::assert_flag(plot_fit_flag)
   checkmate::assert_string(fit_source)
+  checkmate::assert_string(experiment_type, null.ok = TRUE)
 
   cellline_name <- gDRutils::get_env_identifiers("cellline_name")
   drug_name <- gDRutils::get_env_identifiers("drug_name")
@@ -403,7 +456,8 @@ plot_dose_response_sa_by_CLs <- function(dt_metrics,
                             colors_vec = colors_vec,
                             plot_averaged_flag = plot_averaged_flag,
                             plot_fit_flag = plot_fit_flag,
-                            fit_source = fit_source)
+                            fit_source = fit_source,
+                            experiment_type = experiment_type)
   }
 
   return(plt_list)
@@ -412,6 +466,7 @@ plot_dose_response_sa_by_CLs <- function(dt_metrics,
 #' Plot drug response curves for single-agent data for selected call lines and drugs
 #'
 #' @inheritParams plot_dose_response_sa
+#' @inheritSection plot_dose_response_sa Concentration unit
 #' @param cellline_name_vec character vector with cell line names to be plotted (Cell Line Name)
 #' @param drug_name_vec character vector with drug names to be plotted (Drug Name)
 #'
@@ -421,9 +476,11 @@ plot_dose_response_sa_by_CLs <- function(dt_metrics,
 #' @examples
 #' mae <- gDRutils::get_synthetic_data("small")
 #' se <- mae[[gDRutils::get_supported_experiments("sa")]]
+#' drugs <- unique(SummarizedExperiment::rowData(se)[["Gnumber"]])
+#' se <- gDRutils::set_drug_units(se, stats::setNames(rep("uM", length(drugs)), drugs))
 #'
-#' dt_metrics <- gDRutils::convert_se_assay_to_dt(se, "Metrics")
-#' dt_average <- gDRutils::convert_se_assay_to_dt(se, "Averaged")
+#' dt_metrics <- gDRutils::convert_se_assay_to_dt(se, "Metrics", include_units = TRUE)
+#' dt_average <- gDRutils::convert_se_assay_to_dt(se, "Averaged", include_units = TRUE)
 #' cellline_name_vec <- unique(dt_metrics[["CellLineName"]])[2:5]
 #' drug_name_vec <- unique(dt_metrics[["DrugName"]])[5:7]
 #'
@@ -443,7 +500,8 @@ plot_dose_response_sa_by_drugs <- function(dt_metrics,
                                            colors_vec = NULL,
                                            plot_averaged_flag = TRUE,
                                            plot_fit_flag = TRUE,
-                                           fit_source = "gDR") {
+                                           fit_source = "gDR",
+                                           experiment_type = NULL) {
 
   checkmate::assert_data_table(dt_metrics)
   checkmate::assert_data_table(dt_average)
@@ -454,6 +512,7 @@ plot_dose_response_sa_by_drugs <- function(dt_metrics,
   checkmate::assert_flag(plot_averaged_flag)
   checkmate::assert_flag(plot_fit_flag)
   checkmate::assert_string(fit_source)
+  checkmate::assert_string(experiment_type, null.ok = TRUE)
 
   cellline_name <- gDRutils::get_env_identifiers("cellline_name")
   drug_name <- gDRutils::get_env_identifiers("drug_name")
@@ -493,7 +552,8 @@ plot_dose_response_sa_by_drugs <- function(dt_metrics,
                             colors_vec = colors_vec,
                             plot_averaged_flag = plot_averaged_flag,
                             plot_fit_flag = plot_fit_flag,
-                            fit_source = fit_source)
+                            fit_source = fit_source,
+                            experiment_type = experiment_type)
   }
 
   return(plt_list)
@@ -502,16 +562,18 @@ plot_dose_response_sa_by_drugs <- function(dt_metrics,
 #' Plot drug response curves for single-agent data to control quality of the data
 #'
 #' @param dt_metrics data.table representing data from the \code{Metrics} assay,
-#'    outputted by \code{gDRutils::convert_se_assay_to_dt(se, "Metrics")}
+#'    outputted by \code{gDRutils::convert_se_assay_to_dt(se, "Metrics", include_units = TRUE)}
 #'    and single-agent \code{SummarizedExperiment}
 #' @param dt_average data.table representing data from the \code{Averaged} assay,
-#'    outputted by \code{gDRutils::convert_se_assay_to_dt(se, "Averaged")}
+#'    outputted by \code{gDRutils::convert_se_assay_to_dt(se, "Averaged", include_units = TRUE)}
 #'    and single-agent \code{SummarizedExperiment}
 #' @param cl_name string cell line name to be plotted (Cell Line Name)
 #' @param d_name string vector with drug name to be plotted (Drug Name)
 #' @param normalization_type string with normalization_types to be selected
 #'                           one of: "GR" ("GRvalue") or "RV" ("RelativeViability")
 #' @param fit_source string source name for metrics
+#' @inheritParams plot_dose_response_sa
+#' @inheritSection plot_dose_response_sa Concentration unit
 #'
 #' @return \code{ggplot} object containing plot of dose-response curves (observed and fitted values)
 #'
@@ -519,9 +581,11 @@ plot_dose_response_sa_by_drugs <- function(dt_metrics,
 #' @examples
 #' mae <- gDRutils::get_synthetic_data("small")
 #' se <- mae[[gDRutils::get_supported_experiments("sa")]]
+#' drugs <- unique(SummarizedExperiment::rowData(se)[["Gnumber"]])
+#' se <- gDRutils::set_drug_units(se, stats::setNames(rep("uM", length(drugs)), drugs))
 #'
-#' dt_metrics <- gDRutils::convert_se_assay_to_dt(se, "Metrics")
-#' dt_average <- gDRutils::convert_se_assay_to_dt(se, "Averaged")
+#' dt_metrics <- gDRutils::convert_se_assay_to_dt(se, "Metrics", include_units = TRUE)
+#' dt_average <- gDRutils::convert_se_assay_to_dt(se, "Averaged", include_units = TRUE)
 #' cl_name <- dt_metrics[["CellLineName"]][1]
 #' d_name <- dt_metrics[["DrugName"]][1]
 #'
@@ -536,7 +600,8 @@ plot_dose_response_sa_qc <- function(dt_metrics,
                                      cl_name,
                                      d_name,
                                      normalization_type = "GR",
-                                     fit_source = "gDR") {
+                                     fit_source = "gDR",
+                                     experiment_type = NULL) {
 
   checkmate::assert_data_table(dt_metrics)
   checkmate::assert_data_table(dt_average)
@@ -544,6 +609,7 @@ plot_dose_response_sa_qc <- function(dt_metrics,
   checkmate::assert_string(d_name)
   checkmate::assert_choice(normalization_type, choices = c("GR", "RV"))
   checkmate::assert_string(fit_source, null.ok = TRUE)
+  checkmate::assert_string(experiment_type, null.ok = TRUE)
 
   cellline_name <- gDRutils::get_env_identifiers("cellline_name")
   clid <- gDRutils::get_env_identifiers("cellline")
@@ -558,6 +624,8 @@ plot_dose_response_sa_qc <- function(dt_metrics,
   hline_color <-
     .get_setting("HLINE_COLOR")
 
+  y_label <- .get_normalization_label(normalization_type, experiment_type)
+
   # filter data for normalization_type and fit_source
   filter_expr <- substitute(normalization_type == norm_type & fit_source == fit_src,
                             list(norm_type = normalization_type, fit_src = fit_source))
@@ -565,6 +633,17 @@ plot_dose_response_sa_qc <- function(dt_metrics,
   dt_metrics <- dt_metrics[eval(filter_expr)]
   # the Averaged assay has no fit_source column: only its normalization type is filtered, no warning is needed for it
   dt_average <- dt_average[eval(filter_expr)]
+
+  # the unit of the concentrations that are drawn: the fits and the averaged values of the selected drug
+  x_label <- .get_conc_axis_label(
+    conc,
+    .get_axis_units(
+      list(dt_metrics[get(cellline_name) == cl_name & get(drug_name) == d_name &
+                        !is.na(x_inf) & !is.na(x_0) & !is.na(ec50) & !is.na(h)],
+           dt_average[get(cellline_name) == cl_name & get(drug_name) == d_name & !is.na(x)]),
+      roles = "concentration"
+    )
+  )
 
   # filter data for min required data
   dt_metrics <-
@@ -628,8 +707,8 @@ plot_dose_response_sa_qc <- function(dt_metrics,
         linetype = "longdash") +
       ggplot2::scale_x_log10(oob = scales::squish_infinite) +
       ggplot2::scale_y_continuous(lim = c(ymin, ymax)) +
-      ggplot2::xlab(bquote(.(conc) ~ "[" ~ mu * M ~ "]")) +
-      ggplot2::ylab(normalization_type) +
+      ggplot2::xlab(x_label) +
+      ggplot2::ylab(y_label) +
       ggplot2::ggtitle(plt_title) +
       ggplot2::labs(color = legend_title) +
       .theme_bw() +
@@ -645,8 +724,8 @@ plot_dose_response_sa_qc <- function(dt_metrics,
   } else {
     plt <-
       ggplot2::ggplot() +
-      ggplot2::labs(x = bquote(.(conc) ~ "[" ~ mu * M ~ "]"),
-                    y = normalization_type,
+      ggplot2::labs(x = x_label,
+                    y = y_label,
                     title = cl_name) +
       .theme_bw() +
       ggplot2::theme(aspect.ratio = 1)
@@ -658,6 +737,7 @@ plot_dose_response_sa_qc <- function(dt_metrics,
 #' Plot panel with drug response curves for single-agent data to control quality of the data
 #'
 #' @inheritParams plot_dose_response_sa_qc
+#' @inheritSection plot_dose_response_sa Concentration unit
 #' @param d_names character vector with drug names to be plotted (Drug Name);
 #'    if NULL - all available drugs will be plotted
 #'
@@ -668,9 +748,11 @@ plot_dose_response_sa_qc <- function(dt_metrics,
 #' @examples
 #' mae <- gDRutils::get_synthetic_data("small")
 #' se <- mae[[1]]
+#' drugs <- unique(SummarizedExperiment::rowData(se)[["Gnumber"]])
+#' se <- gDRutils::set_drug_units(se, stats::setNames(rep("uM", length(drugs)), drugs))
 #'
-#' dt_metrics <- gDRutils::convert_se_assay_to_dt(se, "Metrics")
-#' dt_average <- gDRutils::convert_se_assay_to_dt(se, "Averaged")
+#' dt_metrics <- gDRutils::convert_se_assay_to_dt(se, "Metrics", include_units = TRUE)
+#' dt_average <- gDRutils::convert_se_assay_to_dt(se, "Averaged", include_units = TRUE)
 #' cl_name <- dt_metrics[["CellLineName"]][1]
 #' d_names <- unique(dt_metrics[["DrugName"]])[1:5]
 #'
@@ -689,7 +771,8 @@ plot_dose_response_sa_qc_panel <- function(dt_metrics,
                                            cl_name,
                                            d_names = NULL,
                                            normalization_type = "GR",
-                                           fit_source = "gDR") {
+                                           fit_source = "gDR",
+                                           experiment_type = NULL) {
 
   checkmate::assert_data_table(dt_metrics)
   checkmate::assert_data_table(dt_average)
@@ -697,6 +780,7 @@ plot_dose_response_sa_qc_panel <- function(dt_metrics,
   checkmate::assert_character(d_names, null.ok = TRUE)
   checkmate::assert_choice(normalization_type, choices = c("GR", "RV"))
   checkmate::assert_string(fit_source, null.ok = TRUE)
+  checkmate::assert_string(experiment_type, null.ok = TRUE)
 
   cellline_name <- gDRutils::get_env_identifiers("cellline_name")
   clid <- gDRutils::get_env_identifiers("cellline")
@@ -723,6 +807,20 @@ plot_dose_response_sa_qc_panel <- function(dt_metrics,
   } else if (!all(d_names %in% available_drugs)) {
     d_names <- d_names[d_names %in% available_drugs]
   }
+
+  # the labels of the axes: the facets share the concentration axis, so it lists the units of the drugs
+  # that have fits or averaged values in the selected cell line
+  y_label <- .get_normalization_label(normalization_type, experiment_type)
+  x_label <- .get_conc_axis_label(
+    conc,
+    .get_axis_units(
+      list(dt_metrics[get(cellline_name) == cl_name & get(drug_name) %in% d_names &
+                        !is.na(x_inf) & !is.na(x_0) & !is.na(ec50) & !is.na(h)],
+           dt_average[get(cellline_name) == cl_name & get(drug_name) %in% d_names & !is.na(x)]),
+      roles = "concentration",
+      by = drug_name
+    )
+  )
 
   # filter data for min required data
   dt_metrics <-
@@ -796,8 +894,8 @@ plot_dose_response_sa_qc_panel <- function(dt_metrics,
       shape = 20) +
     ggplot2::scale_x_log10(oob = scales::squish_infinite) +
     ggplot2::scale_y_continuous(lim = c(ymin, ymax)) +
-    ggplot2::xlab(bquote(.(conc) ~ "[" ~ mu * M ~ "]")) +
-    ggplot2::ylab(normalization_type) +
+    ggplot2::xlab(x_label) +
+    ggplot2::ylab(y_label) +
     ggplot2::ggtitle(panel_title) +
     ggplot2::labs(color = "") +
     .theme_bw() +

@@ -10,16 +10,17 @@ plot_dose_response_sa_qc(
   cl_name,
   d_name,
   normalization_type = "GR",
-  fit_source = "gDR"
+  fit_source = "gDR",
+  experiment_type = NULL
 )
 }
 \arguments{
 \item{dt_metrics}{data.table representing data from the \code{Metrics} assay,
-outputted by \code{gDRutils::convert_se_assay_to_dt(se, "Metrics")}
+outputted by \code{gDRutils::convert_se_assay_to_dt(se, "Metrics", include_units = TRUE)}
 and single-agent \code{SummarizedExperiment}}
 
 \item{dt_average}{data.table representing data from the \code{Averaged} assay,
-outputted by \code{gDRutils::convert_se_assay_to_dt(se, "Averaged")}
+outputted by \code{gDRutils::convert_se_assay_to_dt(se, "Averaged", include_units = TRUE)}
 and single-agent \code{SummarizedExperiment}}
 
 \item{cl_name}{string cell line name to be plotted (Cell Line Name)}
@@ -30,6 +31,14 @@ and single-agent \code{SummarizedExperiment}}
 one of: "GR" ("GRvalue") or "RV" ("RelativeViability")}
 
 \item{fit_source}{string source name for metrics}
+
+\item{experiment_type}{string with the name or the key of an experiment type registered in gDRutils
+(for example \code{"single-agent"} or \code{"sa"}; \code{gDRutils::get_supported_experiments()}
+lists the built-in types), to label the response axis with the label that the type declares for
+\code{normalization_type}
+(\code{\link[gDRutils:get_experiment_type]{gDRutils::get_experiment_type}}); \code{NULL} (default)
+labels it with \code{normalization_type}. A type that does not declare the normalization type
+gives \code{normalization_type}, and a type that is not registered gives a warning and the same label.}
 }
 \value{
 \code{ggplot} object containing plot of dose-response curves (observed and fitted values)
@@ -37,12 +46,32 @@ one of: "GR" ("GRvalue") or "RV" ("RelativeViability")}
 \description{
 Plot drug response curves for single-agent data to control quality of the data
 }
+\section{Concentration unit}{
+
+The concentration axis shows the unit of the concentrations that are drawn. The unit is read from
+the unit columns of the tables (\code{gDRutils::get_unit_columns("concentration")}), which
+\code{gDRutils::convert_se_assay_to_dt(se, assay_name, include_units = TRUE)} adds from the units
+that are stored with \code{se} (\code{gDRutils::set_drug_units()}), so the unit is the one of the
+object that the numbers come from. The numbers are not converted. A curve has one unit. The curves
+of drugs with different units keep their own concentrations, and the axis lists the units once
+each; a drug without data is not drawn, so its unit is not listed. A table without the unit
+columns is plotted as micromolar (\code{gDRutils::get_default_concentration_unit()}), with one
+warning of class \code{gDRplots_units_assumed} per R session. The unit is assumed in the same way
+when only one of the two tables that are drawn, the metrics table and the averaged table, has the
+unit columns, so both are made with \code{include_units = TRUE}. A unit with the source
+\code{assumed} is drawn as it is: the warning about it is the one of
+\code{gDRutils::get_drug_units()}, given when the table is made. The unit is written with the
+micro sign by \code{gDRutils::format_unit()}.
+}
+
 \examples{
 mae <- gDRutils::get_synthetic_data("small")
 se <- mae[[gDRutils::get_supported_experiments("sa")]]
+drugs <- unique(SummarizedExperiment::rowData(se)[["Gnumber"]])
+se <- gDRutils::set_drug_units(se, stats::setNames(rep("uM", length(drugs)), drugs))
 
-dt_metrics <- gDRutils::convert_se_assay_to_dt(se, "Metrics")
-dt_average <- gDRutils::convert_se_assay_to_dt(se, "Averaged")
+dt_metrics <- gDRutils::convert_se_assay_to_dt(se, "Metrics", include_units = TRUE)
+dt_average <- gDRutils::convert_se_assay_to_dt(se, "Averaged", include_units = TRUE)
 cl_name <- dt_metrics[["CellLineName"]][1]
 d_name <- dt_metrics[["DrugName"]][1]
 

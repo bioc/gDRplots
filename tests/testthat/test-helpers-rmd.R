@@ -320,6 +320,74 @@ test_that("prep_nested_plot_chunk works as expected", {
                "Assertion on 'dwn_list' failed: Must be of type 'list'")
 })
 
+test_that("prep_nested_plot_chunk titles the normalization types from the experiment type", {
+  plt <- ggplot2::ggplot()
+  plotlist <- list(drug_a = list(cl_a = list(RV = list(p = plt), GR = list(p = plt), NGR = list(p = plt))))
+  # the headers of the third level, the one with the normalization type
+  headers <- function(res) {
+    lines <- unlist(strsplit(unlist(res), "\n", fixed = TRUE))
+    tabset <- grepl(" {.tabset .tabset-dropdown}", lines, fixed = TRUE)
+    sub(" {.tabset .tabset-dropdown}", "", lines[tabset], fixed = TRUE)
+  }
+  report_titles <- c("#### Relative Viability", "#### GR Value", "#### NGR")
+
+  # the titles of the report; a normalization without a title has its id
+  expect_identical(headers(prep_nested_plot_chunk(plotlist, "chunk")), report_titles)
+  expect_identical(headers(prep_nested_plot_chunk(plotlist, "chunk", experiment_type = NULL)), report_titles)
+
+  # the titles that a built-in experiment type declares in the registry, and the titles of the report for what
+  # it does not declare
+  registry_titles <- function(experiment_type) {
+    paste("####", c(registry_label(experiment_type, "RV", "Relative Viability"),
+                    registry_label(experiment_type, "GR", "GR Value"),
+                    registry_label(experiment_type, "NGR", "NGR")))
+  }
+  expect_identical(headers(prep_nested_plot_chunk(plotlist, "chunk", experiment_type = sa_name)),
+                   registry_titles(sa_name))
+  expect_identical(headers(prep_nested_plot_chunk(plotlist, "chunk", experiment_type = time_course_name)),
+                   registry_titles(time_course_name))
+  # a type that is not registered gives a warning and the titles of the report
+  expect_warning(res <- prep_nested_plot_chunk(plotlist, "chunk", experiment_type = "no-such-type"),
+                 "'no-such-type' is not registered")
+  expect_identical(headers(suppressWarnings(res)), report_titles)
+  expect_error(prep_nested_plot_chunk(plotlist, "chunk", experiment_type = 1), "experiment_type")
+
+  # a type that declares some of the ids: its labels, and the titles of the report for the others
+  gDRutils::with_experiment_types({
+    gDRutils::register_fit_profile("gdrplots-test-part", slicing_cols = "normalization_type",
+                                   slicing_values = c("RV", "NGR"), input_assay = "Averaged")
+    gDRutils::register_experiment_type(
+      name = "gdrplots-test-part", key = "gdrplotspart", nested_roles = "concentration",
+      assays = list(normalized = "Normalized", averaged = "Averaged", metrics = "Metrics"),
+      fit_profiles = "gdrplots-test-part",
+      normalizations = list(
+        list(id = "RV", label = "Viability (relative)", description = "Test", requires = character(0),
+             direction = "lower_is_stronger", unit = "dimensionless"),
+        list(id = "NGR", label = "Normalized growth rate", description = "Test", requires = character(0),
+             direction = "lower_is_stronger", unit = "dimensionless")
+      )
+    )
+    expect_identical(headers(prep_nested_plot_chunk(plotlist, "chunk", experiment_type = "gdrplots-test-part")),
+                     c("#### Viability (relative)", "#### GR Value", "#### Normalized growth rate"))
+  })
+
+  # a label is data: it is escaped like the names
+  gDRutils::with_experiment_types({
+    gDRutils::register_fit_profile("gdrplots-test-md", slicing_cols = "normalization_type",
+                                   slicing_values = "EI", input_assay = "Averaged")
+    gDRutils::register_experiment_type(
+      name = "gdrplots-test-md", key = "gdrplotsmd", nested_roles = "concentration",
+      assays = list(normalized = "Normalized", averaged = "Averaged", metrics = "Metrics"),
+      fit_profiles = "gdrplots-test-md",
+      normalizations = list(list(id = "EI", label = "Inhibition *percent*", description = "Test",
+                                 requires = character(0), direction = "higher_is_stronger", unit = "percent"))
+    )
+    res <- prep_nested_plot_chunk(list(drug_a = list(cl_a = list(EI = list(p = plt)))), "chunk",
+                                  experiment_type = "gdrplots-test-md")
+    expect_identical(headers(res), "#### Inhibition &#42;percent&#42;")
+  })
+})
+
 test_that("escape_special_characters works as expected", {
   expect_equal(escape_special_characters("ABC:123"), "ABC[colon]123")
   expect_equal(escape_special_characters("AD_12"), "AD_12")

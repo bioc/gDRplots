@@ -9,12 +9,13 @@ plot_dose_response_combo_panel(
   cl_name,
   d_names = NULL,
   normalization_type = "GR",
-  colors_vec = NULL
+  colors_vec = NULL,
+  experiment_type = NULL
 )
 }
 \arguments{
 \item{dt_average}{data.table representing data from the \code{Averaged} assay,
-outputted by \code{gDRutils::convert_se_assay_to_dt(se, "Averaged")}
+outputted by \code{gDRutils::convert_se_assay_to_dt(se, "Averaged", include_units = TRUE)}
 and combo \code{SummarizedExperiment}}
 
 \item{cl_name}{string with cell line name to be plotted (identifiers \code{CellLineName})}
@@ -28,6 +29,10 @@ one of: "GR" ("GRvalue") or "RV" ("RelativeViability")}
 \item{colors_vec}{character vector with colors for \code{Concentration_2} - name or hex value
 note that the first color will be assigned to the min value of \code{Concentration_2},
 and the last one - to the max of \code{Concentration_2}; the default is the orange-black palette}
+
+\item{experiment_type}{string with the name or the key of an experiment type registered in gDRutils
+(for example \code{"combination"} or \code{"combo"}), to label the response axis with the label that
+the type declares for \code{normalization_type}; see \code{\link{plot_dose_response_sa}}}
 }
 \value{
 \code{ggplot} object containing panel with plot with dose-response curves
@@ -36,10 +41,22 @@ and the last one - to the max of \code{Concentration_2}; the default is the oran
 \description{
 Plot panel with drug response curves for single-agent data to control quality of the data
 }
+\section{Concentration unit}{
+
+The panels share the labels. The label of the concentration axis has the units of the drugs on the
+x-axes of the panels and the title of the legend has the units of the co-treatment drugs; they are
+read from the unit columns of \code{dt_average} as for \code{\link{plot_dose_response_combo}}.
+Where the drugs differ in unit, the label lists the units once each, since each curve keeps its
+own concentrations.
+}
+
 \examples{
 mae <- gDRutils::get_synthetic_data("combo_matrix")
 se <- mae[[gDRutils::get_supported_experiments("combo")]]
-dt_average <- gDRutils::convert_se_assay_to_dt(se, "Averaged")
+rd <- SummarizedExperiment::rowData(se)
+drugs <- unique(c(rd[["Gnumber"]], rd[["Gnumber_2"]]))
+se <- gDRutils::set_drug_units(se, stats::setNames(rep("uM", length(drugs)), drugs))
+dt_average <- gDRutils::convert_se_assay_to_dt(se, "Averaged", include_units = TRUE)
 
 cl_name <- "cellline_IB"
 

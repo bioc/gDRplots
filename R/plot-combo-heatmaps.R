@@ -1,7 +1,7 @@
 #' Plot heatmaps of fitted values for combination metrics data
 #'
 #' @param dt_excess data.table representing data from the \code{excess} assay,
-#'    outputted by \code{gDRutils::convert_se_assay_to_dt(se, "excess")}
+#'    outputted by \code{gDRutils::convert_se_assay_to_dt(se, "excess", include_units = TRUE)}
 #'    and combo \code{SummarizedExperiment}
 #' @param dt_isobolograms data.table representing data from the \code{isobolograms} assay,
 #'    outputted by \code{gDRutils::convert_se_assay_to_dt(se, "isobolograms")}
@@ -30,6 +30,18 @@
 #'   \code{NULL} (default) picks the scale for "smooth", "hsa_excess" and "bliss_excess"
 #'   and is an error for any other \code{metric}
 #'
+#' @section Concentration unit:
+#' Each axis shows the unit of its drug, read from the unit columns of \code{dt_excess}
+#' (\code{gDRutils::get_unit_columns(c("concentration", "concentration2"))}), which
+#' \code{gDRutils::convert_se_assay_to_dt(se, "excess", include_units = TRUE)} adds from the units
+#' that are stored with \code{se} (\code{gDRutils::set_drug_units()}), so the unit is the one of the
+#' object that the numbers come from. The two drugs can have different units, and the unit follows
+#' its drug when \code{swap_axes} is \code{TRUE}. The concentrations of a drug on one axis have one
+#' unit; two units for one drug are an error that asks for a conversion
+#' (\code{gDRutils::convert_concentration()}). The numbers are not converted. A table without the
+#' unit columns is plotted as micromolar, with one warning of class \code{gDRplots_units_assumed}
+#' per R session. The unit is written with the micro sign by \code{gDRutils::format_unit()}.
+#'
 #' @return \code{ggplot} object containing heatmap with the values for the selected combo metric
 #'    for selected drugs and cell line with selected isoline (when chosen)
 #'
@@ -41,7 +53,10 @@
 #'
 #' mae <- gDRutils::get_synthetic_data("combo_matrix")
 #' se <- mae[[gDRutils::get_supported_experiments("combo")]]
-#' dt_excess <- gDRutils::convert_se_assay_to_dt(se, "excess")
+#' rd <- SummarizedExperiment::rowData(se)
+#' drugs <- unique(c(rd[["Gnumber"]], rd[["Gnumber_2"]]))
+#' se <- gDRutils::set_drug_units(se, stats::setNames(rep("uM", length(drugs)), drugs))
+#' dt_excess <- gDRutils::convert_se_assay_to_dt(se, "excess", include_units = TRUE)
 #' dt_isobolograms <- gDRutils::convert_se_assay_to_dt(se, "isobolograms")
 #'
 #' heatmap_combo_metrics(dt_excess,
@@ -200,26 +215,13 @@ heatmap_combo_metrics <- function(
   # plot data
   dt_ <- dt_excess[, c(conc, conc_2, metric), with = FALSE]
 
-  x_axis_drug <- if (swap_axes) {
-    drug1_name
-  } else {
-    drug2_name
-  }
-
-  y_axis_drug <- if (swap_axes) {
-    drug2_name
-  } else {
-    drug1_name
-  }
-
-  x_axis_lab <- sprintf("%s [\U00B5M]", x_axis_drug)
-  y_axis_lab <- sprintf("%s [\U00B5M]", y_axis_drug)
+  axis_labels <- .get_combo_axis_labels(dt_excess, drug1_name, drug2_name, swap_axes)
 
   if (!NROW(dt_) > 1) { # co-dilution input data is like: (conc = 0, conc_2 = 0, metric = 1)
     plt <-
       ggplot2::ggplot() +
-      ggplot2::labs(x = x_axis_lab,
-                    y = y_axis_lab,
+      ggplot2::labs(x = axis_labels$x,
+                    y = axis_labels$y,
                     title = plt_title) +
       .theme_bw() +
       ggplot2::theme(aspect.ratio = 1)
@@ -269,8 +271,8 @@ heatmap_combo_metrics <- function(
     plt <-
       ggplot2::ggplot(dt_, ggplot2::aes(x = pos_x, y = pos_y)) +
       ggplot2::geom_tile(ggplot2::aes(fill = get(metric)), height = tile_height, width = tile_width) +
-      ggplot2::labs(x = x_axis_lab,
-                    y = y_axis_lab,
+      ggplot2::labs(x = axis_labels$x,
+                    y = axis_labels$y,
                     title = plt_title,
                     fill = legend_title_fill) +
       ggplot2::scale_x_continuous(breaks = mrk_x,
@@ -336,6 +338,7 @@ heatmap_combo_metrics <- function(
 #' Plot panel of heatmaps of fitted values for combination metrics data
 #'
 #' @inheritParams heatmap_combo_metrics
+#' @inheritSection heatmap_combo_metrics Concentration unit
 #' @param as_list logical flag whether return list of plot or panel
 #' @param one_row_panel logical flag whether return panel 2x2 (containing heatmaps for combination metrics and CI plot)
 #'    or 3x1 (containing only heatmaps for combination metrics); it is working only for \code{as_list = TRUE}
@@ -352,7 +355,10 @@ heatmap_combo_metrics <- function(
 #'
 #' mae <- gDRutils::get_synthetic_data("combo_matrix")
 #' se <- mae[[gDRutils::get_supported_experiments("combo")]]
-#' dt_excess <- gDRutils::convert_se_assay_to_dt(se, "excess")
+#' rd <- SummarizedExperiment::rowData(se)
+#' drugs <- unique(c(rd[["Gnumber"]], rd[["Gnumber_2"]]))
+#' se <- gDRutils::set_drug_units(se, stats::setNames(rep("uM", length(drugs)), drugs))
+#' dt_excess <- gDRutils::convert_se_assay_to_dt(se, "excess", include_units = TRUE)
 #' dt_isobolograms <- gDRutils::convert_se_assay_to_dt(se, "isobolograms")
 #'
 #' heatmap_combo_metrics_panel(dt_excess,
@@ -500,6 +506,9 @@ heatmap_combo_metrics_panel <- function(
       grDevices::colorRampPalette(colors_vec_excess)(no_breaks + 1)
     }
 
+  # the labels of the axes are the same for every metric
+  axis_labels <- .get_combo_axis_labels(dt_excess, drug1_name, drug2_name, swap_axes)
+
   # plots
   mx_plts <- lapply(mx_names, function(mx_name) {
     # plot title
@@ -511,27 +520,12 @@ heatmap_combo_metrics_panel <- function(
 
     dt_ <- dt_excess[, c(conc, conc_2, mx_name), with = FALSE]
 
-    x_axis_drug <- if (swap_axes) {
-      drug1_name
-    } else {
-      drug2_name
-    }
-
-    y_axis_drug <- if (swap_axes) {
-      drug2_name
-    } else {
-      drug1_name
-    }
-
-    x_axis_lab <- sprintf("%s [\U00B5M]", x_axis_drug)
-    y_axis_lab <- sprintf("%s [\U00B5M]", y_axis_drug)
-
     if (!NROW(dt_) > 1 || # co-dilution input data is like: (conc = 0, conc_2 = 0, mx_name = 1)
         all(is.na(dt_[get(conc) != 0 & get(conc_2) != 0][[mx_name]]))) { # lack of smooth & excess data
       plt <-
         ggplot2::ggplot() +
-        ggplot2::labs(x = x_axis_lab,
-                      y = y_axis_lab,
+        ggplot2::labs(x = axis_labels$x,
+                      y = axis_labels$y,
                       title = plt_title) +
         .theme_bw() +
         ggplot2::theme(aspect.ratio = 1)
@@ -575,8 +569,8 @@ heatmap_combo_metrics_panel <- function(
       plt <-
         ggplot2::ggplot(dt_, ggplot2::aes(x = pos_x, y = pos_y)) +
         ggplot2::geom_tile(ggplot2::aes(fill = get(mx_name)), height = tile_height, width = tile_width) +
-        ggplot2::labs(x = x_axis_lab,
-                      y = y_axis_lab,
+        ggplot2::labs(x = axis_labels$x,
+                      y = axis_labels$y,
                       title = plt_title,
                       fill = legend_title_fill) +
         ggplot2::scale_x_continuous(breaks = mrk_x,
@@ -750,6 +744,9 @@ heatmap_combo_metrics_panel <- function(
 #' Plot line plot of combination index
 #'
 #' @inheritParams heatmap_combo_metrics_panel
+#' @param dt_excess data.table representing data from the \code{excess} assay,
+#'    outputted by \code{gDRutils::convert_se_assay_to_dt(se, "excess")}
+#'    and combo \code{SummarizedExperiment}
 #' @param colors_vec_iso character vector of colors (valid name or hex) used for the isolines;
 #'     the default is the dark red-orange palette
 #'
@@ -954,6 +951,7 @@ plot_combination_index <- function(
 #'     the default is the dark red-orange palette
 #' @param no_breaks numeric number of breaks on scale
 #' @param swap_axes logical flag whether to swap the axes with drugs of the heatmap
+#' @inheritSection heatmap_combo_metrics Concentration unit
 #'
 #' @return \code{ggplot} object containing heatmap for fitted values and reference data
 #'    for isobolograms for selected drug and co-drug and selected cell line
@@ -966,7 +964,10 @@ plot_combination_index <- function(
 #'
 #' mae <- gDRutils::get_synthetic_data("combo_matrix")
 #' se <- mae[[gDRutils::get_supported_experiments("combo")]]
-#' dt_excess <- gDRutils::convert_se_assay_to_dt(se, "excess")
+#' rd <- SummarizedExperiment::rowData(se)
+#' drugs <- unique(c(rd[["Gnumber"]], rd[["Gnumber_2"]]))
+#' se <- gDRutils::set_drug_units(se, stats::setNames(rep("uM", length(drugs)), drugs))
+#' dt_excess <- gDRutils::convert_se_assay_to_dt(se, "excess", include_units = TRUE)
 #' dt_isobolograms <- gDRutils::convert_se_assay_to_dt(se, "isobolograms")
 #'
 #' heatmap_combo_with_isoref(dt_excess,
@@ -1083,26 +1084,13 @@ heatmap_combo_with_isoref <- function(
   # prep plot data
   dt_ <- dt_excess[, c(conc, conc_2, metric), with = FALSE]
 
-  x_axis_drug <- if (swap_axes) {
-    drug1_name
-  } else {
-    drug2_name
-  }
-
-  y_axis_drug <- if (swap_axes) {
-    drug2_name
-  } else {
-    drug1_name
-  }
-
-  x_axis_lab <- sprintf("%s [\U00B5M]", x_axis_drug)
-  y_axis_lab <- sprintf("%s [\U00B5M]", y_axis_drug)
+  axis_labels <- .get_combo_axis_labels(dt_excess, drug1_name, drug2_name, swap_axes)
 
   if (!NROW(dt_) > 1) { # co-dilution input data is like: (conc = 0, conc_2 = 0, metric = 1)
     plt <-
       ggplot2::ggplot() +
-      ggplot2::labs(x = x_axis_lab,
-                    y = y_axis_lab,
+      ggplot2::labs(x = axis_labels$x,
+                    y = axis_labels$y,
                     title = plt_title) +
       .theme_bw() +
       ggplot2::theme(aspect.ratio = 1)
@@ -1145,8 +1133,8 @@ heatmap_combo_with_isoref <- function(
       ggplot2::ggplot(dt_, ggplot2::aes(x = pos_x, y = pos_y)) +
       ggplot2::geom_tile(ggplot2::aes(fill = get(metric)),
                          height = tile_height, width = tile_width, alpha = 0.90) +
-      ggplot2::labs(x = x_axis_lab,
-                    y = y_axis_lab,
+      ggplot2::labs(x = axis_labels$x,
+                    y = axis_labels$y,
                     title = plt_title,
                     fill = legend_title_fill) +
       ggplot2::scale_x_continuous(breaks = mrk_x,
@@ -1256,6 +1244,7 @@ heatmap_combo_with_isoref <- function(
 #' Plot panel of heatmaps with fitted and reference data for isobolograms
 #'
 #' @inheritParams heatmap_combo_with_isoref
+#' @inheritSection heatmap_combo_metrics Concentration unit
 #' @param cl_names character vector with cell line names to be plotted (Cell Line Name);
 #'    if \code{NULL} - all available cell lines will be plotted
 #'
@@ -1273,7 +1262,10 @@ heatmap_combo_with_isoref <- function(
 #'
 #' mae <- gDRutils::get_synthetic_data("combo_matrix")
 #' se <- mae[[gDRutils::get_supported_experiments("combo")]]
-#' dt_excess <- gDRutils::convert_se_assay_to_dt(se, "excess")
+#' rd <- SummarizedExperiment::rowData(se)
+#' drugs <- unique(c(rd[["Gnumber"]], rd[["Gnumber_2"]]))
+#' se <- gDRutils::set_drug_units(se, stats::setNames(rep("uM", length(drugs)), drugs))
+#' dt_excess <- gDRutils::convert_se_assay_to_dt(se, "excess", include_units = TRUE)
 #' dt_isobolograms <- gDRutils::convert_se_assay_to_dt(se, "isobolograms")
 #'
 #' heatmap_combo_with_isoref_panel(dt_excess,
@@ -1392,6 +1384,7 @@ heatmap_combo_with_isoref_panel <- function(
 #' #' Plot panel of heatmaps with fitted and reference data for isobolograms
 #'
 #' @inheritParams heatmap_combo_with_isoref_panel
+#' @inheritSection heatmap_combo_metrics Concentration unit
 #'
 #' @return \code{ggplot} object containing panel with heatmaps for fitted values and reference data
 #'    for isobolograms for selected drug and co-drug by list of cell lines
@@ -1407,7 +1400,10 @@ heatmap_combo_with_isoref_panel <- function(
 #'
 #' mae <- gDRutils::get_synthetic_data("combo_matrix")
 #' se <- mae[[gDRutils::get_supported_experiments("combo")]]
-#' dt_excess <- gDRutils::convert_se_assay_to_dt(se, "excess")
+#' rd <- SummarizedExperiment::rowData(se)
+#' drugs <- unique(c(rd[["Gnumber"]], rd[["Gnumber_2"]]))
+#' se <- gDRutils::set_drug_units(se, stats::setNames(rep("uM", length(drugs)), drugs))
+#' dt_excess <- gDRutils::convert_se_assay_to_dt(se, "excess", include_units = TRUE)
 #' dt_isobolograms <- gDRutils::convert_se_assay_to_dt(se, "isobolograms")
 #'
 #' heatmap_combo_with_isoref_panel_common(dt_excess,
@@ -1605,28 +1601,15 @@ heatmap_combo_with_isoref_panel_common <- function(
                                gDRutils::prettify_flat_metrics(x = metric, human_readable = TRUE),
                                normalization_type)
   # base plot
-  x_axis_drug <- if (swap_axes) {
-    drug1_name
-  } else {
-    drug2_name
-  }
-
-  y_axis_drug <- if (swap_axes) {
-    drug2_name
-  } else {
-    drug1_name
-  }
-
-  x_axis_lab <- sprintf("%s [\U00B5M]", x_axis_drug)
-  y_axis_lab <- sprintf("%s [\U00B5M]", y_axis_drug)
+  axis_labels <- .get_combo_axis_labels(dt_excess, drug1_name, drug2_name, swap_axes)
 
   plt <-
     ggplot2::ggplot(dt_tile,
                     ggplot2::aes(x = pos_x, y = pos_y)) +
     ggplot2::geom_tile(ggplot2::aes(fill = get(metric)),
                        height = tile_height, width = tile_width, alpha = 0.90) +
-    ggplot2::labs(x = x_axis_lab,
-                  y = y_axis_lab,
+    ggplot2::labs(x = axis_labels$x,
+                  y = axis_labels$y,
                   title = panel_title,
                   fill = legend_title_fill) +
     ggplot2::scale_x_continuous(breaks = mrk_x,
@@ -1722,6 +1705,7 @@ heatmap_combo_with_isoref_panel_common <- function(
 #' and have almost no or no common values.
 #'
 #' @inheritParams heatmap_combo_with_isoref_panel
+#' @inheritSection heatmap_combo_metrics Concentration unit
 #'
 #' @return \code{ggplot} object containing panel with heatmaps for fitted values and reference data
 #'    for isobolograms for selected drug and co-drug by list of cell lines
@@ -1737,7 +1721,10 @@ heatmap_combo_with_isoref_panel_common <- function(
 #'
 #' mae <- gDRutils::get_synthetic_data("combo_matrix")
 #' se <- mae[[gDRutils::get_supported_experiments("combo")]]
-#' dt_excess <- gDRutils::convert_se_assay_to_dt(se, "excess")
+#' rd <- SummarizedExperiment::rowData(se)
+#' drugs <- unique(c(rd[["Gnumber"]], rd[["Gnumber_2"]]))
+#' se <- gDRutils::set_drug_units(se, stats::setNames(rep("uM", length(drugs)), drugs))
+#' dt_excess <- gDRutils::convert_se_assay_to_dt(se, "excess", include_units = TRUE)
 #' dt_isobolograms <- gDRutils::convert_se_assay_to_dt(se, "isobolograms")
 #'
 #' heatmap_combo_with_isoref_panel_independent(dt_excess,
@@ -2188,5 +2175,42 @@ transform_log_conc <- function(conc_vec) {
     } else {
       return("common")
     }
+  }
+}
+
+#' Get the labels of the axes of a combination heatmap
+#'
+#' Drug 2 is on the x-axis and drug 1 on the y-axis; \code{swap_axes} exchanges them. Each label has
+#' the name of the drug and the unit of its concentrations, read from the rows of \code{dt_excess}
+#' (see \code{.get_axis_units}); the unit follows the drug when the axes are swapped. The
+#' concentrations of a drug on one axis have one unit.
+#'
+#' @param dt_excess data.table with the rows of one drug pair that the heatmap draws, with the
+#'    drug name columns and the unit columns of both drugs
+#' @param drug1_name string with the name of drug 1
+#' @param drug2_name string with the name of drug 2
+#' @param swap_axes logical flag whether the axes with drugs are swapped
+#'
+#' @return list with the strings \code{x} and \code{y}, the labels of the axes
+#'
+#' @keywords internal
+.get_combo_axis_labels <- function(dt_excess,
+                                   drug1_name,
+                                   drug2_name,
+                                   swap_axes) {
+  checkmate::assert_data_table(dt_excess)
+  checkmate::assert_string(drug1_name)
+  checkmate::assert_string(drug2_name)
+  checkmate::assert_flag(swap_axes)
+  drug_name <- gDRutils::get_env_identifiers("drug_name")
+  drug_name_2 <- gDRutils::get_env_identifiers("drug_name2")
+  label_1 <- .get_conc_axis_label(drug1_name,
+                                  .get_axis_units(dt_excess, roles = "concentration", by = drug_name))
+  label_2 <- .get_conc_axis_label(drug2_name,
+                                  .get_axis_units(dt_excess, roles = "concentration2", by = drug_name_2))
+  if (swap_axes) {
+    list(x = label_1, y = label_2)
+  } else {
+    list(x = label_2, y = label_1)
   }
 }

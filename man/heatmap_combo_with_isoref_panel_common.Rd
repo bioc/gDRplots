@@ -60,6 +60,20 @@ and for "hsa_excess" and "bliss_excess" - the blue-light grey-red color scale}
 \description{
 #' Plot panel of heatmaps with fitted and reference data for isobolograms
 }
+\section{Concentration unit}{
+
+Each axis shows the unit of its drug, read from the unit columns of \code{dt_excess}
+(\code{gDRutils::get_unit_columns(c("concentration", "concentration2"))}), which
+\code{gDRutils::convert_se_assay_to_dt(se, "excess", include_units = TRUE)} adds from the units
+that are stored with \code{se} (\code{gDRutils::set_drug_units()}), so the unit is the one of the
+object that the numbers come from. The two drugs can have different units, and the unit follows
+its drug when \code{swap_axes} is \code{TRUE}. The concentrations of a drug on one axis have one
+unit; two units for one drug are an error that asks for a conversion
+(\code{gDRutils::convert_concentration()}). The numbers are not converted. A table without the
+unit columns is plotted as micromolar, with one warning of class \code{gDRplots_units_assumed}
+per R session. The unit is written with the micro sign by \code{gDRutils::format_unit()}.
+}
+
 \examples{
 cl_names <-
   c("cellline_AA", "cellline_EA", "cellline_IB",
@@ -70,7 +84,10 @@ drug2_name <- "drug_026"
 
 mae <- gDRutils::get_synthetic_data("combo_matrix")
 se <- mae[[gDRutils::get_supported_experiments("combo")]]
-dt_excess <- gDRutils::convert_se_assay_to_dt(se, "excess")
+rd <- SummarizedExperiment::rowData(se)
+drugs <- unique(c(rd[["Gnumber"]], rd[["Gnumber_2"]]))
+se <- gDRutils::set_drug_units(se, stats::setNames(rep("uM", length(drugs)), drugs))
+dt_excess <- gDRutils::convert_se_assay_to_dt(se, "excess", include_units = TRUE)
 dt_isobolograms <- gDRutils::convert_se_assay_to_dt(se, "isobolograms")
 
 heatmap_combo_with_isoref_panel_common(dt_excess,

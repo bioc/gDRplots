@@ -9,13 +9,14 @@ prep_nested_plot_chunk(
   chunk_name,
   link_list = NULL,
   dwn_list = NULL,
-  header_level = 2
+  header_level = 2,
+  experiment_type = NULL
 )
 }
 \arguments{
 \item{plt_list}{named list with generated plots to be shown in tabs; list of plots in nested
 hierarchy, where last 4th level is plot and 3rd level is \code{normalization_type} described by
-one of: "GR" ("GR Value") or "RV" ("Relative Viability")#'}
+one of: "GR" ("GR Value") or "RV" ("Relative Viability")}
 
 \item{chunk_name}{A character string specifying the base name for the generated code chunks. Avoid spaces.}
 
@@ -26,6 +27,15 @@ which when clicked, will be displayed in a new browser tab. It must have the sam
 which when clocked, will be downloaded. It must have the same structure as \code{plt_list}.}
 
 \item{header_level}{An integer specifying the markdown header level to use (e.g., 1 for `#`, 2 for `##`, etc.).}
+
+\item{experiment_type}{string with the name or the key of an experiment type registered in gDRutils
+(for example \code{"single-agent"} or \code{"sa"}; \code{gDRutils::get_supported_experiments()}
+lists the built-in types); the headers of the third level then show the label that the type
+declares for each \code{normalization_type}
+(\code{\link[gDRutils:get_experiment_type]{gDRutils::get_experiment_type}}). \code{NULL} (default)
+keeps the headers "Relative Viability" and "GR Value". A header that the type does not declare has
+the same text as without the type, and a type that is not registered gives a warning and the
+same headers as without the type.}
 }
 \value{
 list of character vectors - input for \code{knitr::knit}

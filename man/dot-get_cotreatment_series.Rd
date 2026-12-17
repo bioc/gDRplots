@@ -9,7 +9,8 @@
   drug1_name,
   drug2_name,
   fixed_drug,
-  id_cols
+  id_cols,
+  fixed_unit = gDRutils::get_default_concentration_unit()
 )
 }
 \arguments{
@@ -25,6 +26,9 @@ from \code{.get_pair_tables}}
 
 \item{id_cols}{named list with the identifier columns \code{drug_name}, \code{drug_name_2},
 \code{conc} and \code{conc_2}}
+
+\item{fixed_unit}{string with the unit of the fixed drug, for the legend title; the default unit
+by default}
 }
 \value{
 list with
