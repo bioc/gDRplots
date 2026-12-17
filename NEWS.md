@@ -1,3 +1,8 @@
+## gDRplots 1.1.11 - 2026-12-17
+* fix the ticks of the concentration axis to end on the last decade when the range of the data needs thinning
+* add the class `gDRplots_mixed_units` to the errors for a curve or an axis with concentrations in more than one unit
+* handle a normalization id without a label in `prep_nested_plot_chunk()` with the id as its header
+
 ## gDRplots 1.1.10 - 2026-12-16
 * add the unit of each drug, read from the unit columns of the tables, to the axes of the curve and combination plots
 * add `experiment_type` to the curve plots and `prep_nested_plot_chunk()` to take the response label from the registry
