@@ -52,6 +52,14 @@ A table without the unit columns is plotted in the default unit
 with one warning of class \code{gDRplots_units_assumed} (also of class \code{gDR_units_assumed})
 per R session. When nothing is drawn, the unit is the default unit.
 }
+\section{Errors}{
+
+A group with more than one unit is an error of class \code{gDRplots_mixed_units} (also of
+classes \code{error} and \code{condition}). The plot functions of the package that draw
+concentrations pass it on, so that a caller can handle this case with
+\code{tryCatch(..., gDRplots_mixed_units = function(e) ...)} and let any other error stop.
+}
+
 \examples{
 \donttest{
 se <- gDRutils::get_synthetic_data("small")[[gDRutils::get_supported_experiments("sa")]]

@@ -88,6 +88,15 @@ unit columns is plotted as micromolar, with one warning of class \code{gDRplots_
 per R session. The unit is written with the micro sign by \code{gDRutils::format_unit()}.
 }
 
+\section{Errors}{
+
+The concentrations of a drug on one axis with more than one unit are an error of class
+\code{gDRplots_mixed_units} (also of classes \code{error} and \code{condition}), with a message
+that asks for a conversion (\code{gDRutils::convert_concentration()}). A caller can handle this
+case with \code{tryCatch(..., gDRplots_mixed_units = function(e) ...)}; any other error is not of
+this class.
+}
+
 \examples{
 cl_name <- "cellline_BC"
 drug1_name <- "drug_001"

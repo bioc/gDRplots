@@ -178,9 +178,15 @@ prep_plot_chunk <- function(plt_list,
 #'
 #' Function output should be generated with \code{knitr::knit(text = unlist(<result>))}
 #'
+#' The header of a \code{normalization_type} (the third level of \code{plt_list}) is the label that
+#' \code{experiment_type} declares for it, or the id of the normalization type, as it is named in
+#' \code{plt_list}, if the experiment type declares none. Without a declared label, the ids "RV" and
+#' "GR" have the headers "Relative Viability" and "GR Value", and any other id is its own header.
+#'
 #' @param plt_list named list with generated plots to be shown in tabs; list of plots in nested
 #'   hierarchy, where last 4th level is plot and 3rd level is \code{normalization_type} described by
-#'   one of: "GR" ("GR Value") or "RV" ("Relative Viability")
+#'   one of: "GR" ("GR Value") or "RV" ("Relative Viability"), or by another id of a normalization
+#'   type, which is its own header
 #' @inheritParams prep_plot_chunk
 #' @param experiment_type string with the name or the key of an experiment type registered in gDRutils
 #'   (for example \code{"single-agent"} or \code{"sa"}; \code{gDRutils::get_supported_experiments()}

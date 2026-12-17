@@ -178,6 +178,12 @@ test_that("plot_dose_response_combo_series labels the axis and the legend with t
   expect_identical(plt[[1]][["labels"]][["x"]], "Concentration [nM]")
   expect_identical(legend_title(plt), "drug_026 [pM]")
 
+  # the fixed drug with two units has no unit for the title of the legend
+  mixed_fixed <- data.table::copy(dt$Averaged)
+  mixed_fixed[which(DrugName == "drug_002" & DrugName_2 == "drug_026")[1], Concentration_2_unit := "nM"]
+  expect_error(call_plot(average = mixed_fixed), "'drug_002 / drug_026' \\((nM, pM|pM, nM)\\)")
+  expect_error(call_plot(average = mixed_fixed), class = "gDRplots_mixed_units")
+
   # the label of the response
   expect_identical(call_plot(experiment_type = combo_name)[[1]][["labels"]][["y"]], registry_label(combo_name, "RV"))
   expect_warning(plt <- call_plot(experiment_type = "no-such-type"), "not registered")
@@ -215,9 +221,11 @@ test_that("the co-dilution series has the unit of its drugs on its axis", {
   dt_mixed <- get_unit_tables(se, c("Metrics", "Averaged"), by_drug = c(G00004 = "nM", G00021 = "uM"))
   expect_error(call_plot(dt_mixed), "'drug_004 / drug_021' \\(nM, uM\\)")
   expect_error(call_plot(dt_mixed), "convert_concentration")
+  expect_error(call_plot(dt_mixed), class = "gDRplots_mixed_units")
   # also when the two drugs are in micromolar and nanomolar the other way round
   dt_mixed <- get_unit_tables(se, c("Metrics", "Averaged"), by_drug = c(G00004 = "uM", G00021 = "nM"))
   expect_error(call_plot(dt_mixed), "'drug_004 / drug_021'")
+  expect_error(call_plot(dt_mixed), class = "gDRplots_mixed_units")
 
   # a table without the unit columns is plotted in micromolar
   plt <- call_plot(list(Metrics = drop_unit_columns(dt$Metrics), Averaged = drop_unit_columns(dt$Averaged)))

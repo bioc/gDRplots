@@ -895,6 +895,40 @@ test_that("plot_dose_response_sa lists the units of the drugs that are drawn on 
   expect_identical(call_plot(dt$Metrics, NULL)[["labels"]][["x"]], "Concentration [nM, \U00B5M]")
 })
 
+test_that("a curve with two units is an error of class gDRplots_mixed_units in the single-agent plots", {
+  dt <- sa_unit_tables(by_drug = c(G00002 = "nM", G00003 = "nM"))
+  cl <- "cellline_BA"
+  drugs <- c("drug_002", "drug_003")
+  # the curve of drug_002 in the cell line has two units, in both tables
+  mix_units <- function(dt_any) {
+    out <- data.table::copy(dt_any)
+    rows <- which(out[["DrugName"]] == drugs[1] & out[["CellLineName"]] == cl)
+    out[rows[1], Concentration_unit := "uM"]
+    out
+  }
+  metrics <- mix_units(dt$Metrics)
+  averaged <- mix_units(dt$Averaged)
+
+  expect_error(plot_dose_response_sa(metrics, averaged, selection_name = cl, group_var = "DrugName",
+                                     group_names = drugs),
+               class = "gDRplots_mixed_units")
+  expect_error(plot_dose_response_sa(metrics, averaged, selection_name = cl, group_var = "DrugName",
+                                     group_names = drugs),
+               "'drug_002' \\((nM, uM|uM, nM)\\)")
+  expect_error(plot_dose_response_sa_by_CLs(metrics, averaged, cellline_name_vec = cl, drug_name_vec = drugs[1]),
+               class = "gDRplots_mixed_units")
+  expect_error(plot_dose_response_sa_by_drugs(metrics, averaged, cellline_name_vec = cl, drug_name_vec = drugs[1]),
+               class = "gDRplots_mixed_units")
+  expect_error(plot_dose_response_sa_qc(metrics, averaged, cl_name = cl, d_name = drugs[1]),
+               class = "gDRplots_mixed_units")
+  expect_error(plot_dose_response_sa_qc_panel(metrics, averaged, cl_name = cl, d_names = drugs),
+               class = "gDRplots_mixed_units")
+
+  # the other drug has one unit, and so has the curve of the first drug in the other table
+  expect_s3_class(plot_dose_response_sa(metrics, averaged, selection_name = cl, group_var = "DrugName",
+                                        group_names = drugs[2]), "ggplot")
+})
+
 test_that("plot_dose_response_sa takes the unit of each curve from its rows when a name has two identifiers", {
   dt <- sa_unit_tables(by_drug = c(G00002 = "uM"))
   # in half of the cell lines the drug name drug_002 is on another identifier, stored in nM

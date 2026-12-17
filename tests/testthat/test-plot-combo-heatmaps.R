@@ -1323,6 +1323,7 @@ test_that("heatmap_combo_metrics plots micromolar for a table without unit colum
   mixed <- data.table::copy(dt$excess)
   mixed[DrugName_2 == "drug_026" & Concentration_2 > 0.5, Concentration_2_unit := "uM"]
   expect_error(call_plot(mixed), "convert_concentration")
+  expect_error(call_plot(mixed), class = "gDRplots_mixed_units")
 })
 
 test_that("heatmap_combo_metrics_panel labels the heatmaps with the units of the drugs", {
@@ -1413,9 +1414,11 @@ test_that(".get_combo_axis_labels puts the unit of each drug on its axis", {
                                   Concentration_unit = c("nM", "uM"), Concentration_2_unit = "uM")
   expect_error(.get_combo_axis_labels(mixed, "A", "B", FALSE), "convert_concentration")
   expect_error(.get_combo_axis_labels(mixed, "A", "B", FALSE), "'A' \\(nM, uM\\)")
+  expect_error(.get_combo_axis_labels(mixed, "A", "B", FALSE), class = "gDRplots_mixed_units")
   mixed_2 <- data.table::data.table(DrugName = "A", DrugName_2 = "B",
                                     Concentration_unit = "nM", Concentration_2_unit = c("nM", "uM"))
   expect_error(.get_combo_axis_labels(mixed_2, "A", "B", TRUE), "'B' \\(nM, uM\\)")
+  expect_error(.get_combo_axis_labels(mixed_2, "A", "B", TRUE), class = "gDRplots_mixed_units")
   expect_error(.get_combo_axis_labels(dt, 1, "B", FALSE), "drug1_name")
   expect_error(.get_combo_axis_labels(dt, "A", "B", NA), "swap_axes")
   expect_error(.get_combo_axis_labels(list(), "A", "B", FALSE), "dt_excess")
@@ -1441,4 +1444,15 @@ test_that("the error of a heatmap axis with two units names the drug", {
   expect_error(heatmap_combo_metrics_panel(mixed_2, dt$isobolograms, "drug_011", "drug_026", cl_name), "'drug_026'")
   expect_error(heatmap_combo_with_isoref_panel_common(mixed_1, dt$isobolograms, "drug_011", "drug_026", cl_name),
                "'drug_011'")
+
+  # every one of the calls has the class
+  cls <- "gDRplots_mixed_units"
+  expect_error(call_plot(mixed_2), class = cls)
+  expect_error(call_plot(mixed_1, swap_axes = TRUE), class = cls)
+  expect_error(heatmap_combo_with_isoref(mixed_1, dt$isobolograms, "drug_011", "drug_026", cl_name), class = cls)
+  expect_error(heatmap_combo_metrics_panel(mixed_2, dt$isobolograms, "drug_011", "drug_026", cl_name), class = cls)
+  expect_error(heatmap_combo_with_isoref_panel_common(mixed_1, dt$isobolograms, "drug_011", "drug_026", cl_name),
+               class = cls)
+  expect_error(heatmap_combo_with_isoref_panel(mixed_2, dt$isobolograms, "drug_011", "drug_026", cl_name),
+               class = cls)
 })

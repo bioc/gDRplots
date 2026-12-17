@@ -76,6 +76,14 @@ unit columns, so both are made with \code{include_units = TRUE}. A unit with the
 micro sign by \code{gDRutils::format_unit()}.
 }
 
+\section{Errors}{
+
+A curve with more than one unit is an error of class \code{gDRplots_mixed_units} (also of classes
+\code{error} and \code{condition}), with a message that asks for a conversion
+(\code{gDRutils::convert_concentration()}). A caller can handle this case with
+\code{tryCatch(..., gDRplots_mixed_units = function(e) ...)}; any other error is not of this class.
+}
+
 \examples{
 mae <- gDRutils::get_synthetic_data("small")
 se <- mae[[gDRutils::get_supported_experiments("sa")]]

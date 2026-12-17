@@ -94,6 +94,15 @@ session; see \code{\link{plot_dose_response_sa}}. The unit is assumed in the sam
 one of \code{dt_metrics} and \code{dt_average} has the unit columns.
 }
 
+\section{Errors}{
+
+A co-dilution pair whose concentrations are in more than one unit, as when its drugs have
+different units, is an error of class \code{gDRplots_mixed_units} (also of classes \code{error}
+and \code{condition}), with a message that asks for a conversion
+(\code{gDRutils::convert_concentration()}). A caller can handle this case with
+\code{tryCatch(..., gDRplots_mixed_units = function(e) ...)}; any other error is not of this class.
+}
+
 \examples{
 se <- gDRutils::get_synthetic_data("combo_2dose_nonoise")[[gDRutils::get_supported_experiments("combo")]]
 rd <- SummarizedExperiment::rowData(se)

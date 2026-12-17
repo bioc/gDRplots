@@ -27,6 +27,10 @@
 #' converted. A table without the unit columns is plotted as micromolar, with one warning per R
 #' session; see \code{\link{plot_dose_response_sa}}.
 #'
+#' @section Errors:
+#' The concentrations of a drug on one axis with more than one unit are an error of class
+#' \code{gDRplots_mixed_units}; see \code{\link{plot_dose_response_sa}}.
+#'
 #' @return \code{ggplot} object containing plot with dose-response curves for combo data
 #'
 #' @keywords combo_plots
@@ -216,6 +220,10 @@ plot_dose_response_combo <- function(dt_average,
 #' read from the unit columns of \code{dt_average} as for \code{\link{plot_dose_response_combo}}.
 #' Where the drugs differ in unit, the label lists the units once each, since each curve keeps its
 #' own concentrations.
+#'
+#' @section Errors:
+#' The concentrations of a drug on one axis with more than one unit are an error of class
+#' \code{gDRplots_mixed_units}; see \code{\link{plot_dose_response_sa}}.
 #'
 #' @return \code{ggplot} object containing panel with plot with dose-response curves
 #'    for selected cell line by drugs
