@@ -1,3 +1,6 @@
+## gDRplots 1.1.12 - 2026-12-18
+* remove the TRUE/FALSE legend of the labelled points from the boxplots grouped by tissue or drug
+
 ## gDRplots 1.1.11 - 2026-12-17
 * fix the ticks of the concentration axis to end on the last decade when the range of the data needs thinning
 * add the class `gDRplots_mixed_units` to the errors for a curve or an axis with concentrations in more than one unit

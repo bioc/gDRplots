@@ -274,7 +274,7 @@ test_that("plot_boxplot_metric_sa_by_grp works as expected", {
                                          colors_vec = "pinkish")
   expect_is(plt_2, "gg")
   expect_length(plt_2[["layers"]], 4)
-  expect_equal(plt_2[["labels"]][["colour"]], "Top 3")
+  expect_false(plt_2[["layers"]][[4]][["show.legend"]])
   expect_equal(plt_2[["labels"]][["y"]], "E Max")
   expect_true(grepl(sel_name_2, plt_2[["labels"]][["title"]]))
   expect_true(grepl(grp_var_2, plt_2[["labels"]][["title"]]))
@@ -723,7 +723,7 @@ test_that("plot_boxplot_metric_combo_by_grp works as expected", {
   expect_length(plt_1[["layers"]], 4)
   expect_true(grepl("HSA Score", plt_1[["labels"]][["y"]]))
   expect_true(grepl(paste(sel_name, collapse = " x "), plt_1[["labels"]][["title"]]))
-  expect_equal(plt_1[["labels"]][["colour"]], "Top 5")
+  expect_false(plt_1[["layers"]][[4]][["show.legend"]])
   expect_equal(
     NROW(data.table::as.data.table(ggplot2::ggplot_build(plt_1)[["data"]][[4]])[colour == "red"]), 5)
   expect_equal(
@@ -741,7 +741,7 @@ test_that("plot_boxplot_metric_combo_by_grp works as expected", {
   expect_length(plt_2[["layers"]], 4)
   expect_true(grepl("Bliss Score", plt_2[["labels"]][["y"]]))
   expect_true(grepl(sel_name_2, plt_2[["labels"]][["title"]]))
-  expect_equal(plt_2[["labels"]][["colour"]], paste("Bottom", n_lbl))
+  expect_false(plt_2[["layers"]][[4]][["show.legend"]])
   expect_equal(
     NROW(data.table::as.data.table(ggplot2::ggplot_build(plt_2)$data[[4]])[colour == "red"]), n_lbl)
   expect_equal(

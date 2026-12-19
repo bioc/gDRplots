@@ -629,7 +629,7 @@ plot_boxplot_metric_sa_by_grp <- function(
     ggplot2::geom_jitter(mapping = ggplot2::aes(color = is_labeled),
                          size = 2, alpha = 0.75,
                          width = 0.2, height = 0, na.rm = TRUE,
-                         show.legend = (named_n > 0)) +
+                         show.legend = FALSE) +
     ggplot2::scale_color_manual(values = c("TRUE" = "red", "FALSE" = jitter_poinst_color))
 
   # final
@@ -637,7 +637,6 @@ plot_boxplot_metric_sa_by_grp <- function(
     ggplot2::labs(title = plt_title,
                   y = get_hm_title(metric, normalization_type),
                   x = "",
-                  color = sprintf("%s %s", tools::toTitleCase(named_n_mode), named_n),
                   caption = caption_info) +
     .theme_bw() +
     ggplot2::theme(axis.text.x = ggplot2::element_text(size = 8, angle = 90, vjust = 1, hjust = 1),
@@ -1250,15 +1249,14 @@ plot_boxplot_metric_combo_by_grp <- function(
     ggplot2::geom_jitter(mapping = ggplot2::aes(color = is_labeled),
                          size = 2, alpha = 0.75,
                          width = 0.2, height = 0, na.rm = TRUE,
-                         show.legend = (named_n > 0)) +
+                         show.legend = FALSE) +
     ggplot2::scale_color_manual(values = c("TRUE" = "red", "FALSE" = jitter_poinst_color))
 
   # final
   plt <- plt +
     ggplot2::labs(title = plt_title,
                   y = get_hm_title(metric, normalization_type),
-                  x = "",
-                  color = sprintf("%s %s", tools::toTitleCase(named_n_mode), named_n)) +
+                  x = "") +
     .theme_bw() +
     ggplot2::theme(axis.text.x = ggplot2::element_text(size = 8, angle = 90, vjust = 1, hjust = 1),
                    axis.text.y = ggplot2::element_text(size = 8),
