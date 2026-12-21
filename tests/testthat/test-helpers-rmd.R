@@ -1003,6 +1003,7 @@ test_that("prep_assoc_summary works as expected", {
     data_type = "single-agent",
     output_assay = "Metrics",
     fit_source = "gDR",
+    native = TRUE,
     fit_args = list(pcutoff = .prov$pcutoff)
   )$result
   se <- gDRutils::record_processing_step(se = se, step = "import", settings = .prov$import)
@@ -1102,6 +1103,7 @@ test_that("get_provenance_tables separates fits under one fit_source, shows fit_
     data_type = "single-agent",
     output_assay = "Metrics",
     fit_source = "gDR",
+    native = TRUE,
     slicing_values = "GR",
     fit_args = list(pcutoff = 0.5)
   )$result

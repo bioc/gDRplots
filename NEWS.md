@@ -1,3 +1,6 @@
+## gDRplots 1.1.13 - 2026-12-20
+* fix the provenance tests to fit with native = TRUE, which gDRutils 1.13.40 needs for fit_source "gDR"
+
 ## gDRplots 1.1.12 - 2026-12-18
 * remove the TRUE/FALSE legend of the labelled points from the boxplots grouped by tissue or drug
 
