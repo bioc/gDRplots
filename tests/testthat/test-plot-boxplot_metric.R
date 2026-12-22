@@ -102,7 +102,7 @@ test_that("plot_boxplot_metric_sa works as expected", {
   expect_error(plot_boxplot_metric_sa(dt_metrics = dt_metrics,
                                       group_var = "CellLineName",
                                       normalization_type = "XX"),
-               "Assertion on 'normalization_type' failed: Must be element of set")
+               "is not declared by the experiment type")
   expect_error(plot_boxplot_metric_sa(dt_metrics = dt_metrics,
                                       group_var = "CellLineName",
                                       metric = "xxx"),
@@ -449,7 +449,7 @@ test_that("plot_boxplot_metric_sa_by_grp works as expected", {
                                              selection_name = sel_name,
                                              group_var = grp_var,
                                              normalization_type = "XX"),
-               "Assertion on 'normalization_type' failed: Must be element of set")
+               "is not declared by the experiment type")
   expect_error(plot_boxplot_metric_sa_by_grp(dt_metrics = dt_metrics,
                                              selection_var = sel_var,
                                              selection_name = sel_name,
@@ -600,7 +600,7 @@ test_that("plot_boxplot_metric_combo works as expected", {
   expect_error(plot_boxplot_metric_combo(dt_scores = dt_scores,
                                          group_var = "CellLineName",
                                          normalization_type = "XX"),
-               "Assertion on 'normalization_type' failed: Must be element of set")
+               "is not declared by the experiment type")
   expect_error(plot_boxplot_metric_combo(dt_scores = dt_scores,
                                          group_var = "CellLineName",
                                          metric = "xxx"),
@@ -894,7 +894,7 @@ test_that("plot_boxplot_metric_combo_by_grp works as expected", {
                                                 selection_name = sel_name,
                                                 group_var = grp_var,
                                                 normalization_type = "XX"),
-               "Assertion on 'normalization_type' failed: Must be element of set")
+               "is not declared by the experiment type")
   expect_error(plot_boxplot_metric_combo_by_grp(dt_scores = dt_scores,
                                                 selection_var = sel_var,
                                                 selection_name = sel_name,

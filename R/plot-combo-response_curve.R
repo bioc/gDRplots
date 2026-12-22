@@ -6,8 +6,10 @@
 #' @param drug1_name string with drug name to be plotted (identifiers \code{DrugName})
 #' @param drug2_name string with co-drug name to be plotted (identifiers \code{DrugName_2})
 #' @param cl_name string with cell line name to be plotted (identifiers \code{CellLineName})
-#' @param normalization_type string with normalization_types to be selected
-#'                           one of: "GR" ("GRvalue") or "RV" ("RelativeViability")
+#' @param normalization_type string with the normalization type to plot, or \code{NULL} (default) for
+#'   the first one of the experiment type: the first value its fit profile slices by, which is "GR"
+#'   for the built-in types. A type that the experiment type does not declare is an
+#'   error; a declared one that is not in the rows gives a warning.
 #' @param colors_vec character vector with colors for \code{Concentration_2} - name or hex value
 #'    note that the first color will be assigned to the min value of \code{Concentration_2},
 #'    and the last one - to the max of \code{Concentration_2}; the default is the orange-black palette
@@ -76,7 +78,7 @@ plot_dose_response_combo <- function(dt_average,
                                      drug1_name,
                                      drug2_name,
                                      cl_name,
-                                     normalization_type = "GR",
+                                     normalization_type = NULL,
                                      colors_vec = NULL,
                                      split_by_conc = FALSE,
                                      experiment_type = NULL) {
@@ -98,7 +100,10 @@ plot_dose_response_combo <- function(dt_average,
   checkmate::assert_choice(drug2_name, choices = as.character(unique(dt_average[[drug_name_2]])))
   checkmate::assert_string(cl_name)
   checkmate::assert_choice(cl_name, choices = as.character(unique(dt_average[[cellline_name]])))
-  checkmate::assert_choice(normalization_type, choices = c("GR", "RV"))
+  normalization_type <- .resolve_normalization_type(
+    normalization_type, dt_average,
+    if (is.null(experiment_type)) gDRutils::get_supported_experiments("combo") else experiment_type
+  )
   checkmate::assert_character(colors_vec, null.ok = TRUE)
   checkmate::assert_flag(split_by_conc)
   checkmate::assert_string(experiment_type, null.ok = TRUE)
@@ -251,7 +256,7 @@ plot_dose_response_combo <- function(dt_average,
 plot_dose_response_combo_panel <- function(dt_average,
                                            cl_name,
                                            d_names = NULL,
-                                           normalization_type = "GR",
+                                           normalization_type = NULL,
                                            colors_vec = NULL,
                                            experiment_type = NULL) {
 
@@ -271,7 +276,10 @@ plot_dose_response_combo_panel <- function(dt_average,
   checkmate::assert_string(cl_name)
   checkmate::assert_choice(cl_name, choices = as.character(unique(dt_average[[cellline_name]])))
   checkmate::assert_character(d_names, null.ok = TRUE)
-  checkmate::assert_choice(normalization_type, choices = c("GR", "RV"))
+  normalization_type <- .resolve_normalization_type(
+    normalization_type, dt_average,
+    if (is.null(experiment_type)) gDRutils::get_supported_experiments("combo") else experiment_type
+  )
   checkmate::assert_character(colors_vec, null.ok = TRUE)
   checkmate::assert_string(experiment_type, null.ok = TRUE)
 

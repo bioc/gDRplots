@@ -10,7 +10,7 @@ plot_boxplot_metric_sa_by_grp(
   selection_name,
   group_var,
   group_names = NULL,
-  normalization_type = "GR",
+  normalization_type = NULL,
   metric = "xc50",
   fit_source = "gDR",
   named_n = 5,
@@ -37,8 +37,10 @@ different than \code{selection_var} and not containing unique values for each ro
 \item{group_names}{character vector with names to subset from column \code{group_var};
 if \code{NULL} then all values will be plotted}
 
-\item{normalization_type}{string with normalization types to be selected
-one of: "GR" ("GRvalue") or "RV" ("RelativeViability")}
+\item{normalization_type}{string with the normalization type to plot, or \code{NULL} (default) for
+the first one of the experiment type: the first value its fit profile slices by, which is "GR"
+for the built-in types. A type that the experiment type does not declare is an
+error; a declared one that is not in the rows gives a warning.}
 
 \item{metric}{string name of the metric;
 one of: "xc50" ("GR50" or "IC50" - respectively depending on \code{normalization_type}),

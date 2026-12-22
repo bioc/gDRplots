@@ -4,8 +4,10 @@
 #'    outputted by \code{gDRutils::convert_se_assay_to_dt(se, "Metrics")}
 #'    and single-agent \code{SummarizedExperiment}
 #' @param group_var string name of group variable; one of: \code{"CellLineName"} or \code{"DrugName"}
-#' @param normalization_type string with normalization types to be selected
-#'    one of: "GR" ("GRvalue") or "RV" ("RelativeViability")
+#' @param normalization_type string with the normalization type to plot, or \code{NULL} (default) for
+#'   the first one of the experiment type: the first value its fit profile slices by, which is "GR"
+#'   for the built-in types. A type that the experiment type does not declare is an
+#'   error; a declared one that is not in the rows gives a warning.
 #' @param metric string name of the metric;
 #'    one of: "xc50" ("GR50" or "IC50" - respectively depending on \code{normalization_type}),
 #'    "x_max" ("GR Max" or "E Max") or "x_mean" ("GR Mean" or "RV Mean"),
@@ -57,7 +59,7 @@
 plot_boxplot_metric_sa <- function(
     dt_metrics,
     group_var,
-    normalization_type = "GR",
+    normalization_type = NULL,
     metric = "xc50",
     fit_source = "gDR",
     grouped_flag = FALSE,
@@ -83,7 +85,7 @@ plot_boxplot_metric_sa <- function(
     col_var <- drug_MOA
   }
 
-  checkmate::assert_choice(normalization_type, choices = c("GR", "RV"))
+  normalization_type <- .resolve_normalization_type(normalization_type, dt_metrics, NULL)
   numeric_columns <- names(dt_metrics)[vapply(dt_metrics, is.numeric, logical(1))]
   checkmate::assert_choice(metric, choices = numeric_columns)
   checkmate::assert_names(names(dt_metrics),
@@ -250,7 +252,7 @@ plot_boxplot_metric_sa <- function(
 #' @export
 plot_boxplot_metric_sa_by_CLs <- function(
     dt_metrics,
-    normalization_type = "GR",
+    normalization_type = NULL,
     metric = "xc50",
     fit_source = "gDR",
     grouped_flag = FALSE,
@@ -264,7 +266,7 @@ plot_boxplot_metric_sa_by_CLs <- function(
   drug_name <- gDRutils::get_env_identifiers("drug_name")
 
   checkmate::assert_data_table(dt_metrics)
-  checkmate::assert_choice(normalization_type, choices = c("GR", "RV"))
+  normalization_type <- .resolve_normalization_type(normalization_type, dt_metrics, NULL)
   numeric_columns <- names(dt_metrics)[vapply(dt_metrics, is.numeric, logical(1))]
   checkmate::assert_choice(metric, choices = numeric_columns)
   checkmate::assert_names(names(dt_metrics),
@@ -333,7 +335,7 @@ plot_boxplot_metric_sa_by_CLs <- function(
 #' @export
 plot_boxplot_metric_sa_by_drugs <- function(
     dt_metrics,
-    normalization_type = "GR",
+    normalization_type = NULL,
     metric = "xc50",
     fit_source = "gDR",
     grouped_flag = FALSE,
@@ -347,7 +349,7 @@ plot_boxplot_metric_sa_by_drugs <- function(
   drug_MOA <- gDRutils::get_env_identifiers("drug_moa")
 
   checkmate::assert_data_table(dt_metrics)
-  checkmate::assert_choice(normalization_type, choices = c("GR", "RV"))
+  normalization_type <- .resolve_normalization_type(normalization_type, dt_metrics, NULL)
   numeric_columns <- names(dt_metrics)[vapply(dt_metrics, is.numeric, logical(1))]
   checkmate::assert_choice(metric, choices = numeric_columns)
   checkmate::assert_names(names(dt_metrics),
@@ -462,7 +464,7 @@ plot_boxplot_metric_sa_by_grp <- function(
     selection_name,
     group_var,
     group_names = NULL,
-    normalization_type = "GR",
+    normalization_type = NULL,
     metric = "xc50",
     fit_source = "gDR",
     named_n = 5,
@@ -495,7 +497,7 @@ plot_boxplot_metric_sa_by_grp <- function(
   if (is.factor(group_names)) group_names <- as.character(group_names)
   checkmate::assert_character(group_names, null.ok = TRUE)
   checkmate::assert_subset(group_names, choices = as.character(unique(dt_metrics[[group_var]])), empty.ok = TRUE)
-  checkmate::assert_choice(normalization_type, choices = c("GR", "RV"))
+  normalization_type <- .resolve_normalization_type(normalization_type, dt_metrics, NULL)
   checkmate::assert_choice(metric, choices = numeric_columns)
   checkmate::assert_names(names(dt_metrics),
                           must.include = c(cellline_name, drug_name, group_var, metric))
@@ -704,7 +706,7 @@ plot_boxplot_metric_sa_by_grp <- function(
 plot_boxplot_metric_combo <- function(
     dt_scores,
     group_var,
-    normalization_type = "GR",
+    normalization_type = NULL,
     metric = "hsa_score",
     fit_source = "gDR",
     grouped_flag = FALSE,
@@ -731,7 +733,10 @@ plot_boxplot_metric_combo <- function(
     col_var <- NULL
   }
 
-  checkmate::assert_choice(normalization_type, choices = c("GR", "RV"))
+  normalization_type <- .resolve_normalization_type(
+    normalization_type, dt_scores,
+    gDRutils::get_supported_experiments("combo")
+  )
   numeric_columns <- names(dt_scores)[vapply(dt_scores, is.numeric, logical(1))]
   checkmate::assert_choice(metric, choices = numeric_columns)
   checkmate::assert_names(names(dt_scores),
@@ -888,7 +893,7 @@ plot_boxplot_metric_combo <- function(
 #' @export
 plot_boxplot_metric_combo_by_CLs <- function(
     dt_scores,
-    normalization_type = "GR",
+    normalization_type = NULL,
     metric = "hsa_score",
     fit_source = "gDR",
     grouped_flag = FALSE,
@@ -902,7 +907,10 @@ plot_boxplot_metric_combo_by_CLs <- function(
   drug_name_2 <- gDRutils::get_env_identifiers("drug_name2")
 
   checkmate::assert_data_table(dt_scores)
-  checkmate::assert_choice(normalization_type, choices = c("GR", "RV"))
+  normalization_type <- .resolve_normalization_type(
+    normalization_type, dt_scores,
+    gDRutils::get_supported_experiments("combo")
+  )
   numeric_columns <- names(dt_scores)[vapply(dt_scores, is.numeric, logical(1))]
   checkmate::assert_choice(metric, choices = numeric_columns)
   checkmate::assert_names(names(dt_scores),
@@ -967,7 +975,7 @@ plot_boxplot_metric_combo_by_CLs <- function(
 #' @export
 plot_boxplot_metric_combo_by_drugs <- function(
     dt_scores,
-    normalization_type = "GR",
+    normalization_type = NULL,
     metric = "hsa_score",
     fit_source = "gDR",
     colored_pts_flag = FALSE,
@@ -979,7 +987,10 @@ plot_boxplot_metric_combo_by_drugs <- function(
   drug_name_2 <- gDRutils::get_env_identifiers("drug_name2")
 
   checkmate::assert_data_table(dt_scores)
-  checkmate::assert_choice(normalization_type, choices = c("GR", "RV"))
+  normalization_type <- .resolve_normalization_type(
+    normalization_type, dt_scores,
+    gDRutils::get_supported_experiments("combo")
+  )
   numeric_columns <- names(dt_scores)[vapply(dt_scores, is.numeric, logical(1))]
   checkmate::assert_choice(metric, choices = numeric_columns)
   checkmate::assert_names(names(dt_scores),
@@ -1090,7 +1101,7 @@ plot_boxplot_metric_combo_by_grp <- function(
     selection_name,
     group_var,
     group_names = NULL,
-    normalization_type = "GR",
+    normalization_type = NULL,
     metric = "hsa_score",
     fit_source = "gDR",
     named_n = 5,
@@ -1125,7 +1136,10 @@ plot_boxplot_metric_combo_by_grp <- function(
   if (is.factor(group_names)) group_names <- as.character(group_names)
   checkmate::assert_character(group_names, null.ok = TRUE)
   checkmate::assert_subset(group_names, choices = as.character(unique(dt_scores[[group_var]])), empty.ok = TRUE)
-  checkmate::assert_choice(normalization_type, choices = c("GR", "RV"))
+  normalization_type <- .resolve_normalization_type(
+    normalization_type, dt_scores,
+    gDRutils::get_supported_experiments("combo")
+  )
   checkmate::assert_choice(metric, choices = numeric_columns)
   checkmate::assert_names(names(dt_scores),
                           must.include = c(cellline_name, drug_name, drug_name_2, group_var, metric))

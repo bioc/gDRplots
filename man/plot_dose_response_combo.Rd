@@ -9,7 +9,7 @@ plot_dose_response_combo(
   drug1_name,
   drug2_name,
   cl_name,
-  normalization_type = "GR",
+  normalization_type = NULL,
   colors_vec = NULL,
   split_by_conc = FALSE,
   experiment_type = NULL
@@ -26,8 +26,10 @@ and combo \code{SummarizedExperiment}}
 
 \item{cl_name}{string with cell line name to be plotted (identifiers \code{CellLineName})}
 
-\item{normalization_type}{string with normalization_types to be selected
-one of: "GR" ("GRvalue") or "RV" ("RelativeViability")}
+\item{normalization_type}{string with the normalization type to plot, or \code{NULL} (default) for
+the first one of the experiment type: the first value its fit profile slices by, which is "GR"
+for the built-in types. A type that the experiment type does not declare is an
+error; a declared one that is not in the rows gives a warning.}
 
 \item{colors_vec}{character vector with colors for \code{Concentration_2} - name or hex value
 note that the first color will be assigned to the min value of \code{Concentration_2},

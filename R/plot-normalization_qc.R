@@ -6,8 +6,10 @@
 #'    and \code{SummarizedExperiment} with chosen data type: single-agent or combo
 #' @param cl_name string cell line name to be plotted (Cell Line Name)
 #' @param metric string with variable name to be plotted; it has to be in \code{dt_assay}
-#' @param normalization_type string with normalization_types to be selected
-#'                           one of: "GR" ("GRvalue") or "RV" ("RelativeViability")
+#' @param normalization_type string with the normalization type to plot, or \code{NULL} (default) for
+#'   the first one of the experiment type: the first value its fit profile slices by, which is "GR"
+#'   for the built-in types. A type that the experiment type does not declare is an
+#'   error; a declared one that is not in the rows gives a warning.
 #'
 #' @return \code{ggplot} object containing plot with violin for each drug
 #'
@@ -50,12 +52,12 @@
 plot_var_distribution_qc <- function(dt_assay,
                                      cl_name,
                                      metric = "x",
-                                     normalization_type = "GR") {
+                                     normalization_type = NULL) {
   checkmate::assert_data_table(dt_assay)
   checkmate::assert_string(cl_name)
   checkmate::assert_choice(metric, choices = names(dt_assay))
   checkmate::assert_numeric(dt_assay[[metric]])
-  checkmate::assert_choice(normalization_type, choices = c("GR", "RV"))
+  normalization_type <- .resolve_normalization_type(normalization_type, dt_assay, NULL)
   hline_color <-
     .get_setting("HLINE_COLOR")
   jitter_poinst_color <-

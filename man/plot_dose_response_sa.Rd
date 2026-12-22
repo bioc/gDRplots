@@ -10,7 +10,7 @@ plot_dose_response_sa(
   selection_name,
   group_var,
   group_names = NULL,
-  normalization_type = "GR",
+  normalization_type = NULL,
   colors_vec = NULL,
   plot_averaged_flag = TRUE,
   plot_fit_flag = TRUE,
@@ -36,8 +36,10 @@ and single-agent \code{SummarizedExperiment}}
 \item{group_names}{character vector with names to subset from se (the same dim as \code{group_var});
 if \code{NULL} then all values will be plotted}
 
-\item{normalization_type}{string with normalization_types to be selected
-one of: "GR" ("GRvalue") or "RV" ("RelativeViability")}
+\item{normalization_type}{string with the normalization type to plot, or \code{NULL} (default) for
+the first one of the experiment type: the first value its fit profile slices by, which is "GR"
+for the built-in types. A type that the experiment type does not declare is an
+error; a declared one that is not in the rows gives a warning.}
 
 \item{colors_vec}{character vector of colors (name or hex value), matched
 to \code{group_names} by position, or by name if fully named. Invalid,

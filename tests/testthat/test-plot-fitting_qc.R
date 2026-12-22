@@ -54,7 +54,7 @@ test_that("plot_var_stat_qc works as expected", {
   expect_error(plot_var_stat_qc(dt_assay = dt_metrics,
                                 cl_name = cl_name,
                                 normalization_type = "XX"),
-               "Assertion on 'normalization_type' failed: Must be element of set")
+               "is not declared by the experiment type")
   expect_error(plot_var_stat_qc(dt_assay = dt_metrics,
                                 cl_name = cl_name,
                                 with_table = "yes"),
@@ -105,7 +105,7 @@ test_that("plot_fitting_acc works as expected", {
   expect_error(plot_fitting_acc(dt_assay = dt_metrics,
                                 cl_name = cl_name,
                                 normalization_type = "XX"),
-               "Assertion on 'normalization_type' failed: Must be element of set")
+               "is not declared by the experiment type")
 })
 
 test_that("heatmap_control_mapping_qc works as expected", {

@@ -382,7 +382,7 @@ test_that("heatmap_combo_metrics_panel works as expected", {
                                            drug2_name = drug2_name,
                                            cl_name = cl_name,
                                            normalization_type = "AB"),
-               "Assertion on 'normalization_type' failed: Must be element of set")
+               "is not declared by the experiment type")
   expect_error(heatmap_combo_metrics_panel(dt_excess = dt_excess,
                                            dt_isobolograms = dt_isobolograms,
                                            drug1_name = drug1_name,
@@ -564,7 +564,7 @@ test_that("plot_combination_index works as expected", {
                                       drug2_name = drug2_name,
                                       cl_name = cl_name,
                                       normalization_type = "AB"),
-               "Assertion on 'normalization_type' failed: Must be element of set")
+               "is not declared by the experiment type")
   expect_error(plot_combination_index(dt_excess = dt_excess,
                                       dt_isobolograms = dt_isobolograms,
                                       drug1_name = drug1_name,
@@ -951,7 +951,7 @@ test_that("heatmap_combo_with_isoref_panel_common works as expected", {
                                                       drug2_name = drug2_name,
                                                       cl_names = cl_names,
                                                       normalization_type = "XX"),
-               "Assertion on 'normalization_type' failed: Must be element of set")
+               "is not declared by the experiment type")
 
   expect_error(heatmap_combo_with_isoref_panel_common(dt_excess = dt_excess,
                                                       dt_isobolograms = dt_isobolograms,
@@ -1078,7 +1078,7 @@ test_that("heatmap_combo_with_isoref_panel_independent works as expected", {
                                                            drug2_name = drug2_name,
                                                            cl_names = cl_names,
                                                            normalization_type = "XX"),
-               "Assertion on 'normalization_type' failed: Must be element of set")
+               "is not declared by the experiment type")
 
   expect_error(heatmap_combo_with_isoref_panel_independent(dt_excess = dt_excess,
                                                            dt_isobolograms = dt_isobolograms,

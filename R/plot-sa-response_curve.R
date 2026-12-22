@@ -13,8 +13,10 @@
 #' @param group_var string name of group variable; one of: \code{"CellLineName"} or \code{"DrugName"}
 #' @param group_names character vector with names to subset from se (the same dim as \code{group_var});
 #'    if \code{NULL} then all values will be plotted
-#' @param normalization_type string with normalization_types to be selected
-#'                           one of: "GR" ("GRvalue") or "RV" ("RelativeViability")
+#' @param normalization_type string with the normalization type to plot, or \code{NULL} (default) for
+#'   the first one of the experiment type: the first value its fit profile slices by, which is "GR"
+#'   for the built-in types. A type that the experiment type does not declare is an
+#'   error; a declared one that is not in the rows gives a warning.
 #' @param colors_vec character vector of colors (name or hex value), matched
 #'    to \code{group_names} by position, or by name if fully named. Invalid,
 #'    missing, or extra entries fall back to the default palette
@@ -154,7 +156,7 @@ plot_dose_response_sa <- function(dt_metrics,
                                   selection_name,
                                   group_var,
                                   group_names = NULL,
-                                  normalization_type = "GR",
+                                  normalization_type = NULL,
                                   colors_vec = NULL,
                                   plot_averaged_flag = TRUE,
                                   plot_fit_flag = TRUE,
@@ -177,7 +179,7 @@ plot_dose_response_sa <- function(dt_metrics,
   checkmate::assert_string(selection_name)
   checkmate::assert_choice(group_var, choices = c(cellline_name, drug_name))
   checkmate::assert_character(group_names, null.ok = TRUE)
-  checkmate::assert_choice(normalization_type, choices = c("GR", "RV"))
+  normalization_type <- .resolve_normalization_type(normalization_type, dt_metrics, experiment_type)
   checkmate::assert_character(colors_vec, null.ok = TRUE)
   checkmate::assert_flag(plot_averaged_flag)
   checkmate::assert_flag(plot_fit_flag)
@@ -406,7 +408,7 @@ plot_dose_response_sa_by_CLs <- function(dt_metrics,
                                          dt_average,
                                          cellline_name_vec = NULL,
                                          drug_name_vec = NULL,
-                                         normalization_type = "GR",
+                                         normalization_type = NULL,
                                          colors_vec = NULL,
                                          plot_averaged_flag = TRUE,
                                          plot_fit_flag = TRUE,
@@ -417,7 +419,7 @@ plot_dose_response_sa_by_CLs <- function(dt_metrics,
   checkmate::assert_data_table(dt_average)
   checkmate::assert_character(cellline_name_vec, null.ok = TRUE)
   checkmate::assert_character(drug_name_vec, null.ok = TRUE)
-  checkmate::assert_choice(normalization_type, choices = c("GR", "RV"))
+  normalization_type <- .resolve_normalization_type(normalization_type, dt_metrics, experiment_type)
   checkmate::assert_character(colors_vec, null.ok = TRUE)
   checkmate::assert_flag(plot_averaged_flag)
   checkmate::assert_flag(plot_fit_flag)
@@ -504,7 +506,7 @@ plot_dose_response_sa_by_drugs <- function(dt_metrics,
                                            dt_average,
                                            cellline_name_vec = NULL,
                                            drug_name_vec = NULL,
-                                           normalization_type = "GR",
+                                           normalization_type = NULL,
                                            colors_vec = NULL,
                                            plot_averaged_flag = TRUE,
                                            plot_fit_flag = TRUE,
@@ -515,7 +517,7 @@ plot_dose_response_sa_by_drugs <- function(dt_metrics,
   checkmate::assert_data_table(dt_average)
   checkmate::assert_character(cellline_name_vec, null.ok = TRUE)
   checkmate::assert_character(drug_name_vec, null.ok = TRUE)
-  checkmate::assert_choice(normalization_type, choices = c("GR", "RV"))
+  normalization_type <- .resolve_normalization_type(normalization_type, dt_metrics, experiment_type)
   checkmate::assert_character(colors_vec, null.ok = TRUE)
   checkmate::assert_flag(plot_averaged_flag)
   checkmate::assert_flag(plot_fit_flag)
@@ -577,8 +579,10 @@ plot_dose_response_sa_by_drugs <- function(dt_metrics,
 #'    and single-agent \code{SummarizedExperiment}
 #' @param cl_name string cell line name to be plotted (Cell Line Name)
 #' @param d_name string vector with drug name to be plotted (Drug Name)
-#' @param normalization_type string with normalization_types to be selected
-#'                           one of: "GR" ("GRvalue") or "RV" ("RelativeViability")
+#' @param normalization_type string with the normalization type to plot, or \code{NULL} (default) for
+#'   the first one of the experiment type: the first value its fit profile slices by, which is "GR"
+#'   for the built-in types. A type that the experiment type does not declare is an
+#'   error; a declared one that is not in the rows gives a warning.
 #' @param fit_source string source name for metrics
 #' @inheritParams plot_dose_response_sa
 #' @inheritSection plot_dose_response_sa Concentration unit
@@ -608,7 +612,7 @@ plot_dose_response_sa_qc <- function(dt_metrics,
                                      dt_average,
                                      cl_name,
                                      d_name,
-                                     normalization_type = "GR",
+                                     normalization_type = NULL,
                                      fit_source = "gDR",
                                      experiment_type = NULL) {
 
@@ -616,7 +620,7 @@ plot_dose_response_sa_qc <- function(dt_metrics,
   checkmate::assert_data_table(dt_average)
   checkmate::assert_string(cl_name)
   checkmate::assert_string(d_name)
-  checkmate::assert_choice(normalization_type, choices = c("GR", "RV"))
+  normalization_type <- .resolve_normalization_type(normalization_type, dt_metrics, experiment_type)
   checkmate::assert_string(fit_source, null.ok = TRUE)
   checkmate::assert_string(experiment_type, null.ok = TRUE)
 
@@ -780,7 +784,7 @@ plot_dose_response_sa_qc_panel <- function(dt_metrics,
                                            dt_average,
                                            cl_name,
                                            d_names = NULL,
-                                           normalization_type = "GR",
+                                           normalization_type = NULL,
                                            fit_source = "gDR",
                                            experiment_type = NULL) {
 
@@ -788,7 +792,7 @@ plot_dose_response_sa_qc_panel <- function(dt_metrics,
   checkmate::assert_data_table(dt_average)
   checkmate::assert_string(cl_name)
   checkmate::assert_character(d_names, null.ok = TRUE)
-  checkmate::assert_choice(normalization_type, choices = c("GR", "RV"))
+  normalization_type <- .resolve_normalization_type(normalization_type, dt_metrics, experiment_type)
   checkmate::assert_string(fit_source, null.ok = TRUE)
   checkmate::assert_string(experiment_type, null.ok = TRUE)
 

@@ -404,7 +404,7 @@ test_that("plot_dose_response_sa works as expected", {
                                      selection_name = selected_celline,
                                      group_var = group_var,
                                      normalization_type = "str"),
-               "Assertion on 'normalization_type' failed: Must be element of set")
+               "is not declared by the experiment type")
   expect_error(plot_dose_response_sa(dt_metrics = dt_metrics,
                                      dt_average = dt_average,
                                      selection_name = selected_celline,

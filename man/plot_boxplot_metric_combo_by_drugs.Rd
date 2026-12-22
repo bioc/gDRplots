@@ -6,7 +6,7 @@
 \usage{
 plot_boxplot_metric_combo_by_drugs(
   dt_scores,
-  normalization_type = "GR",
+  normalization_type = NULL,
   metric = "hsa_score",
   fit_source = "gDR",
   colored_pts_flag = FALSE,
@@ -18,8 +18,10 @@ plot_boxplot_metric_combo_by_drugs(
 outputted by \code{gDRutils::convert_se_assay_to_dt(se, "scores")}
 and combo \code{SummarizedExperiment}}
 
-\item{normalization_type}{string with normalization types to be selected
-one of: "GR" ("GRvalue") or "RV" ("RelativeViability")}
+\item{normalization_type}{string with the normalization type to plot, or \code{NULL} (default) for
+the first one of the experiment type: the first value its fit profile slices by, which is "GR"
+for the built-in types. A type that the experiment type does not declare is an
+error; a declared one that is not in the rows gives a warning.}
 
 \item{metric}{string name of the combo metric, any numeric column of \code{dt_scores};
 e.g. "hsa_score" ("Bliss Excess GR" or "Bliss Excess RV" - respectively

@@ -1,3 +1,8 @@
+## gDRplots 1.1.14 - 2026-12-22
+* change the default `normalization_type` of the plots to the first one of the experiment type, "GR" if built in
+* add an error that names a normalization the experiment type does not declare, so a registered type can plot its own
+* add a warning that names a requested normalization that is not in the rows to plot
+
 ## gDRplots 1.1.13 - 2026-12-20
 * fix the provenance tests to fit with native = TRUE, which gDRutils 1.13.40 needs for fit_source "gDR"
 
