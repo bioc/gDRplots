@@ -103,10 +103,13 @@ test_that("heatmap_combo_metrics works as expected", {
   expect_equal(plt_1_swap_axes[["data"]][["smooth"]], plt_1[["data"]][["smooth"]])
 
   # lack of data
-  plt_6 <- heatmap_combo_metrics(dt_excess[normalization_type == "RV"],
-                                 dt_isobolograms,
-                                 drug1_name, drug2_name,
-                                 cl_name)
+  expect_warning(
+    plt_6 <- heatmap_combo_metrics(dt_excess[normalization_type == "RV"],
+                                   dt_isobolograms,
+                                   drug1_name, drug2_name,
+                                   cl_name),
+    class = "gDRplots_normalization_absent"
+  )
   expect_is(plt_6, "gg")
   expect_true(any(grepl(drug1_name, plt_6[["labels"]][["y"]])))
   expect_true(any(grepl(drug2_name, plt_6[["labels"]][["x"]])))

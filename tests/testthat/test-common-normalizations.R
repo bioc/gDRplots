@@ -40,8 +40,8 @@ test_that(".get_preferred_normalizations puts the values of the fit profile firs
 test_that(".resolve_normalization_type gives the default of the type, whatever the rows hold", {
   dt_rv <- data.table::data.table(normalization_type = "RV", x = 1)
   expect_identical(.resolve_normalization_type(NULL), "GR")
-  expect_identical(.resolve_normalization_type(NULL, dt_rv), "GR")
-  expect_identical(.resolve_normalization_type(NULL, dt_rv, combo_name), "GR")
+  expect_identical(suppressWarnings(.resolve_normalization_type(NULL, dt_rv)), "GR")
+  expect_identical(suppressWarnings(.resolve_normalization_type(NULL, dt_rv, combo_name)), "GR")
   expect_identical(.resolve_normalization_type("RV", dt_rv), "RV")
   with_ei_type(expect_identical(.resolve_normalization_type(NULL, experiment_type = "tei"), "EI"))
 })
@@ -67,6 +67,21 @@ test_that(".resolve_normalization_type warns about a requested type that is not 
   expect_no_warning(.resolve_normalization_type("RV", dt_gr[0]))
   expect_no_warning(.resolve_normalization_type("RV", data.table::data.table(x = 1)))
   expect_no_warning(.resolve_normalization_type(NULL, dt_gr[0]))
+})
+
+test_that(".resolve_normalization_type warns about a default that is not in the rows and names one that is", {
+  dt_rv <- data.table::data.table(normalization_type = "RV", x = 1)
+  expect_warning(
+    res <- .resolve_normalization_type(NULL, dt_rv),
+    paste0("the default normalization_type 'GR' of the experiment type 'single-agent' is not in the rows to plot ",
+           "\\(in the rows: RV\\), so there is nothing to draw; pass normalization_type = \"RV\" to plot it"),
+    class = "gDRplots_normalization_absent"
+  )
+  expect_identical(res, "GR")
+  expect_no_warning(.resolve_normalization_type(NULL, data.table::data.table(normalization_type = c("RV", "GR"))))
+  # no declared normalization in the rows: nothing to suggest
+  expect_warning(.resolve_normalization_type(NULL, data.table::data.table(normalization_type = "EI")),
+                 "\\(in the rows: EI\\), so there is nothing to draw$", class = "gDRplots_normalization_absent")
 })
 
 test_that(".resolve_normalization_type keeps GR and RV for a type that is not registered", {

@@ -56,10 +56,13 @@ test_that("plot_dose_response_sa works as expected", {
   expect_length(unique(ggplot2::ggplot_build(plt_3)$data[[4]]$colour), 1) # curve data only for 1 cell line
 
   # scenario: lack of metric data at all -> plot only observation
-  plt_4 <- plot_dose_response_sa(dt_metrics = dt_metrics[normalization_type == "RV", ],
-                                 dt_average = dt_average,
-                                 selection_name = selected_drug,
-                                 group_var = group_var)
+  expect_warning(
+    plt_4 <- plot_dose_response_sa(dt_metrics = dt_metrics[normalization_type == "RV", ],
+                                   dt_average = dt_average,
+                                   selection_name = selected_drug,
+                                   group_var = group_var),
+    class = "gDRplots_normalization_absent"
+  )
   expect_is(plt_4, "gg")
   expect_equal(plt_4[["labels"]][["y"]], "GR")
   expect_true(any(grepl("Concentration", plt_4[["labels"]][["x"]])))
@@ -283,10 +286,13 @@ test_that("plot_dose_response_sa works as expected", {
                unique(dt_metrics[[cellline_name]]))
 
   # scenario: only metric data are available
-  plt_17 <- plot_dose_response_sa(dt_metrics = dt_metrics[normalization_type == "RV", ],
-                                  dt_average = dt_average,
-                                  selection_name = selected_drug,
-                                  group_var = cellline_name) # defaul
+  expect_warning(
+    plt_17 <- plot_dose_response_sa(dt_metrics = dt_metrics[normalization_type == "RV", ],
+                                    dt_average = dt_average,
+                                    selection_name = selected_drug,
+                                    group_var = cellline_name),
+    class = "gDRplots_normalization_absent"
+  ) # defaul
   expect_is(plt_17, "gg")
   expect_equal(plt_17[["labels"]][["y"]], "GR")
   expect_true(grepl(selected_drug, plt_17[["labels"]][["title"]]))
@@ -621,10 +627,13 @@ test_that("plot_dose_response_sa works as expected", {
     expect_length(ggplot2::ggplot_build(plt_4)$data[[2]], 0) # no "Fitted Curve"
 
     # empty plo
-    plt_5 <- plot_dose_response_sa_qc(dt_metrics = dt_metrics[normalization_type == "RV", ],
-                                      dt_average = dt_average[normalization_type == "RV", ],
-                                      cl_name = cl_name,
-                                      d_name = d_name)
+    expect_warning(
+      plt_5 <- plot_dose_response_sa_qc(dt_metrics = dt_metrics[normalization_type == "RV", ],
+                                        dt_average = dt_average[normalization_type == "RV", ],
+                                        cl_name = cl_name,
+                                        d_name = d_name),
+      class = "gDRplots_normalization_absent"
+    )
     expect_is(plt_5, "gg")
     expect_equal(plt_5[["labels"]][["y"]], "GR")
     expect_true(grepl(cl_name, plt_5[["labels"]][["title"]]))

@@ -29,8 +29,9 @@
 #' \code{NULL} stands for the first normalization type of \code{experiment_type}
 #' (\code{.get_preferred_normalizations}), whatever the rows hold, so that the default of a plot
 #' does not change with its data. A normalization type that the experiment type does not declare is
-#' an error that names it. One that is declared but not in the rows gives a warning that names it,
-#' so that an empty plot does not come without a word. An experiment type that is not registered
+#' an error that names it. One that is declared but not in the rows, the default included, gives a
+#' warning that names it, so that an empty plot does not come without a word; for the default, the
+#' warning also names a declared normalization type that is in the rows. An experiment type that is not registered
 #' keeps the normalization types of the built-in ones, GR and RV; the label of the plot warns about
 #' it.
 #'
@@ -41,8 +42,8 @@
 #'
 #' @section Conditions:
 #' The error about an undeclared normalization type has the class
-#' \code{gDRplots_normalization_undeclared}; the warning about a requested one that is not in the
-#' rows has the class \code{gDRplots_normalization_absent}.
+#' \code{gDRplots_normalization_undeclared}; the warning about one that is not in the rows, requested
+#' or the default, has the class \code{gDRplots_normalization_absent}.
 #'
 #' @return string with the normalization type
 #'
@@ -63,8 +64,16 @@
     .get_preferred_normalizations(gDRutils::get_supported_experiments("sa"))
   }
 
+  present <- if (is.data.frame(dt) && NROW(dt) > 0L && "normalization_type" %in% names(dt)) {
+    unique(as.character(stats::na.omit(dt[["normalization_type"]])))
+  }
+
   if (is.null(normalization_type)) {
-    return(preferred[1L])
+    default <- preferred[1L]
+    if (length(present) && !default %in% present) {
+      .warn_normalization_absent(default, present, preferred, experiment_type)
+    }
+    return(default)
   }
   if (!normalization_type %in% preferred) {
     stop(structure(class = c("gDRplots_normalization_undeclared", "error", "condition"), list(
@@ -76,17 +85,40 @@
       call = NULL
     )))
   }
-  present <- if (is.data.frame(dt) && NROW(dt) > 0L && "normalization_type" %in% names(dt)) {
-    unique(as.character(stats::na.omit(dt[["normalization_type"]])))
-  }
   if (length(present) && !normalization_type %in% present) {
-    warning(structure(class = c("gDRplots_normalization_absent", "warning", "condition"), list(
-      message = sprintf(
-        "normalization_type '%s' is not in the rows to plot (in the rows: %s), so there is nothing to draw",
-        normalization_type, toString(present)
-      ),
-      call = NULL
-    )))
+    .warn_normalization_absent(normalization_type, present)
   }
   normalization_type
+}
+
+#' Warn that a normalization type is not in the rows to plot
+#'
+#' For the default of the experiment type (\code{preferred} given), the message also names a declared
+#' normalization that is in the rows, so the caller can pass it.
+#'
+#' @param normalization_type string; the normalization type to plot
+#' @param present charvec; the normalization types in the rows
+#' @param preferred charvec or NULL; the normalizations of the experiment type, given for its default
+#' @param experiment_type string or NULL; the experiment type, given for its default
+#' @return NULL, invisibly; called for the warning of class \code{gDRplots_normalization_absent}
+#' @keywords internal
+.warn_normalization_absent <- function(normalization_type,
+                                       present,
+                                       preferred = NULL,
+                                       experiment_type = NULL) {
+  msg <- if (is.null(preferred)) {
+    sprintf("normalization_type '%s' is not in the rows to plot (in the rows: %s), so there is nothing to draw",
+            normalization_type, toString(present))
+  } else {
+    sprintf(paste("the default normalization_type '%s' of the experiment type '%s' is not in the rows to plot",
+                  "(in the rows: %s), so there is nothing to draw"),
+            normalization_type, experiment_type, toString(present))
+  }
+  alternative <- intersect(preferred, present)
+  if (length(alternative)) {
+    msg <- sprintf("%s; pass normalization_type = \"%s\" to plot it", msg, alternative[1L])
+  }
+  warning(structure(class = c("gDRplots_normalization_absent", "warning", "condition"),
+                    list(message = msg, call = NULL)))
+  invisible(NULL)
 }
