@@ -6,7 +6,7 @@
 \usage{
 prep_pheatmap_matrix(
   dt_response,
-  normalization_type = "GR",
+  normalization_type = NULL,
   metric = "xc50",
   fit_source = "gDR",
   experiment_type = gDRutils::get_supported_experiments("sa"),
@@ -22,8 +22,10 @@ and single-agent \code{SummarizedExperiment} or
 outputted by \code{\link[gDRutils:convert_se_assay_to_dt]{gDRutils::convert_se_assay_to_dt}}
 and combo \code{SummarizedExperiment}}
 
-\item{normalization_type}{string with normalization types to be selected
-one of: "GR" ("GRvalue") or "RV" ("RelativeViability")}
+\item{normalization_type}{string with the normalization type to plot, or \code{NULL} (default) for
+the first one of the experiment type: the first value its fit profile slices by, which is "GR"
+for the built-in types. A type that the experiment type does not declare is an
+error; a declared one that is not in the rows gives a warning.}
 
 \item{metric}{string name of the metric;
 one of: "xc50" ("GR50" or "IC50" - respectively depending on \code{normalization_type}),

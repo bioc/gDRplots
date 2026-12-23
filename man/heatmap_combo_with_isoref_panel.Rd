@@ -10,7 +10,7 @@ heatmap_combo_with_isoref_panel(
   drug1_name,
   drug2_name,
   cl_names,
-  normalization_type = "GR",
+  normalization_type = NULL,
   metric = "smooth",
   iso_levels = "0.5",
   colors_vec = NULL,
@@ -34,8 +34,10 @@ and combo \code{SummarizedExperiment}}
 \item{cl_names}{character vector with cell line names to be plotted (Cell Line Name);
 if \code{NULL} - all available cell lines will be plotted}
 
-\item{normalization_type}{string with normalization_types to be selected
-one of: "GR" ("GRvalue") or "RV" ("RelativeViability")}
+\item{normalization_type}{string with the normalization type to plot, or \code{NULL} (default) for
+the first one of the experiment type: the first value its fit profile slices by, which is "GR"
+for the built-in types. A type that the experiment type does not declare is an
+error; a declared one that is not in the rows gives a warning.}
 
 \item{metric}{string name of the combo metric;
 one of: "smooth" ("Smooth GR" or "Smooth RV" - respectively depending on \code{normalization_type})

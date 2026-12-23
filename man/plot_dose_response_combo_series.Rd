@@ -13,7 +13,7 @@ plot_dose_response_combo_series(
   layout = "codilution",
   ratio = NULL,
   fixed_drug = "drug_2",
-  normalization_type = "GR",
+  normalization_type = NULL,
   colors_vec = NULL,
   fit_source = "gDR",
   ncol = 3L,
@@ -46,8 +46,10 @@ the pair has one ratio. Ratios are compared after the rounding of the co-dilutio
 \item{fixed_drug}{string with the drug held at fixed concentrations in a co-treatment,
 \code{"drug_2"} (default) or \code{"drug_1"}. Used only with \code{layout = "cotreatment"}.}
 
-\item{normalization_type}{string with normalization_types to be selected
-one of: "GR" ("GRvalue") or "RV" ("RelativeViability")}
+\item{normalization_type}{string with the normalization type to plot, or \code{NULL} (default) for
+the first one of the experiment type: the first value its fit profile slices by, which is "GR"
+for the built-in types. A type that the experiment type does not declare is an
+error; a declared one that is not in the rows gives a warning.}
 
 \item{colors_vec}{character vector of colors (name or hex value), matched to the curves by
 position, or by name if fully named; missing entries fall back to the default palette.

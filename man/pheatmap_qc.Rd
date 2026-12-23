@@ -6,7 +6,7 @@
 \usage{
 pheatmap_qc(
   dt_average,
-  normalization_type = "GR",
+  normalization_type = NULL,
   metric = "x",
   fit_source = "gDR",
   hm_title = NA,
@@ -23,8 +23,10 @@ pheatmap_qc(
 outputted by \code{\link[gDRutils:convert_se_assay_to_dt]{gDRutils::convert_se_assay_to_dt}}
 and \code{SummarizedExperiment} with chosen data type: single-agent or combo}
 
-\item{normalization_type}{string with normalization types to be selected
-one of: "GR" ("GRvalue") or "RV" ("RelativeViability")}
+\item{normalization_type}{string with the normalization type to plot, or \code{NULL} (default) for
+the first one of the experiment type: the first value its fit profile slices by, which is "GR"
+for the built-in types. A type that the experiment type does not declare is an
+error; a declared one that is not in the rows gives a warning.}
 
 \item{metric}{string name of the metric;
 one of: "x" (value of "GR" or "RV" itself - respectively depending on \code{normalization_type}),

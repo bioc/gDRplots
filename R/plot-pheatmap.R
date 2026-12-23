@@ -3,8 +3,10 @@
 #' @param dt_average  \code{data.table} representing data from the \code{Averaged} assay,
 #'    outputted by \code{\link[gDRutils:convert_se_assay_to_dt]{gDRutils::convert_se_assay_to_dt}}
 #'    and \code{SummarizedExperiment} with chosen data type: single-agent or combo
-#' @param normalization_type string with normalization types to be selected
-#'                           one of: "GR" ("GRvalue") or "RV" ("RelativeViability")
+#' @param normalization_type string with the normalization type to plot, or \code{NULL} (default) for
+#'   the first one of the experiment type: the first value its fit profile slices by, which is "GR"
+#'   for the built-in types. A type that the experiment type does not declare is an
+#'   error; a declared one that is not in the rows gives a warning.
 #' @param metric string name of the metric;
 #'    one of: "x" (value of "GR" or "RV" itself - respectively depending on \code{normalization_type}),
 #'    or "x_std" (standard deviation)
@@ -59,7 +61,7 @@
 #' @export
 pheatmap_qc <- function(
     dt_average,
-    normalization_type = "GR",
+    normalization_type = NULL,
     metric = "x",
     fit_source = "gDR",
     hm_title = NA,
@@ -71,7 +73,7 @@ pheatmap_qc <- function(
     lbl_by_DrugName = FALSE) {
 
   checkmate::assert_data_table(dt_average)
-  checkmate::assert_choice(normalization_type, choices = c("GR", "RV"))
+  normalization_type <- .resolve_normalization_type(normalization_type, dt_average, NULL)
   checkmate::assert_choice(metric, choices = c("x", "x_std"))
   checkmate::assert_string(fit_source, null.ok = TRUE)
   checkmate::assert_string(hm_title, na.ok = TRUE)
@@ -291,8 +293,10 @@ pheatmap_qc <- function(
 #' @param dt_metrics_capped \code{data.table} representing data from the \code{"Metrics"} assay,
 #'  the same as \code{dt_metrics} but with capped values with
 #'  \code{\link[gDRutils:cap_assay_infinities]{gDRutils::cap_assay_infinities}}
-#' @param normalization_type string with normalization types to be selected
-#'                           one of: "GR" ("GRvalue") or "RV" ("RelativeViability")
+#' @param normalization_type string with the normalization type to plot, or \code{NULL} (default) for
+#'   the first one of the experiment type: the first value its fit profile slices by, which is "GR"
+#'   for the built-in types. A type that the experiment type does not declare is an
+#'   error; a declared one that is not in the rows gives a warning.
 #' @param metric string name of the metric;
 #'  one of: "xc50" ("GR50" or "IC50" - respectively depending on \code{normalization_type}),
 #'  "x_max" ("GR Max" or "E Max") or "x_mean" ("GR Mean" or "RV Mean");
@@ -410,7 +414,7 @@ pheatmap_qc <- function(
 pheatmap_with_anno_sa <- function(
     dt_metrics,
     dt_metrics_capped = NULL,
-    normalization_type = "GR",
+    normalization_type = NULL,
     metric = "xc50",
     fit_source = "gDR",
     hm_title = NA,
@@ -431,7 +435,7 @@ pheatmap_with_anno_sa <- function(
 
   checkmate::assert_data_table(dt_metrics)
   checkmate::assert_data_table(dt_metrics_capped, null.ok = TRUE)
-  checkmate::assert_choice(normalization_type, choices = c("GR", "RV"))
+  normalization_type <- .resolve_normalization_type(normalization_type, dt_metrics, NULL)
   numeric_columns <- names(dt_metrics)[vapply(dt_metrics, is.numeric, logical(1))]
   checkmate::assert_choice(metric, choices = numeric_columns)
   if (!is.null(dt_metrics_capped)) {
@@ -680,8 +684,10 @@ pheatmap_with_anno_sa <- function(
 #'  and co-dilution \code{SummarizedExperiment}, or combination \code{SummarizedExperiment}
 #'  reduced to one series per drug pair, \code{series_col} value and cell line
 #'  (for example the rows of one \code{dilution_drug})
-#' @param normalization_type string with normalization types to be selected
-#'                           one of: "GR" ("GRvalue") or "RV" ("RelativeViability")
+#' @param normalization_type string with the normalization type to plot, or \code{NULL} (default) for
+#'   the first one of the experiment type: the first value its fit profile slices by, which is "GR"
+#'   for the built-in types. A type that the experiment type does not declare is an
+#'   error; a declared one that is not in the rows gives a warning.
 #' @param metric string name of the metric;
 #'  one of: "xc50" ("GR50" or "IC50" - respectively depending on \code{normalization_type}),
 #'  "x_max" ("GR Max" or "E Max") or "x_mean" ("GR Mean" or "RV Mean")
@@ -799,7 +805,7 @@ pheatmap_with_anno_sa <- function(
 #' @export
 pheatmap_with_anno_cd <- function(
     dt_metrics,
-    normalization_type = "GR",
+    normalization_type = NULL,
     metric = "xc50",
     fit_source = "gDR",
     hm_title = NA,
@@ -820,7 +826,10 @@ pheatmap_with_anno_cd <- function(
   checkmate::assert_data_table(dt_metrics)
   checkmate::assert_string(series_col)
   checkmate::assert_choice(series_col, choices = names(dt_metrics))
-  checkmate::assert_choice(normalization_type, choices = c("GR", "RV"))
+  normalization_type <- .resolve_normalization_type(
+    normalization_type, dt_metrics,
+    gDRutils::get_supported_experiments("cd")
+  )
   numeric_columns <- names(dt_metrics)[vapply(dt_metrics, is.numeric, logical(1))]
   checkmate::assert_choice(metric, choices = numeric_columns)
   checkmate::assert_string(fit_source, null.ok = TRUE)
@@ -1084,7 +1093,7 @@ pheatmap_with_anno_cd <- function(
 #' @export
 pheatmap_with_anno_combo <- function(
     dt_scores,
-    normalization_type = "GR",
+    normalization_type = NULL,
     metric = "hsa_score",
     fit_source = "gDR",
     hm_title = NA,
@@ -1105,7 +1114,10 @@ pheatmap_with_anno_combo <- function(
   drug_name_2 <- gDRutils::get_env_identifiers("drug_name2")
 
   checkmate::assert_data_table(dt_scores)
-  checkmate::assert_choice(normalization_type, choices = c("GR", "RV"))
+  normalization_type <- .resolve_normalization_type(
+    normalization_type, dt_scores,
+    gDRutils::get_supported_experiments("combo")
+  )
   numeric_columns <- names(dt_scores)[vapply(dt_scores, is.numeric, logical(1))]
   checkmate::assert_choice(metric, choices = numeric_columns)
   checkmate::assert_string(fit_source, null.ok = TRUE)
@@ -1427,7 +1439,7 @@ pheatmap_with_anno_combo <- function(
 pheatmap_with_anno_combo_metrics <- function(
     dt_metrics,
     dt_metrics_capped = NULL,
-    normalization_type = "GR",
+    normalization_type = NULL,
     metric = "x_mean",
     fit_source = "gDR",
     hm_title = NA,
@@ -1462,6 +1474,10 @@ pheatmap_with_anno_combo_metrics <- function(
   req_cols <- c(drug_name_id, drug_name_id2, "cotrt_value", cellline_name_id,
                 "normalization_type", "fit_source", "dilution_drug")
   checkmate::assert_names(names(dt_to_use), must.include = req_cols)
+  normalization_type <- .resolve_normalization_type(
+    normalization_type, dt_to_use,
+    gDRutils::get_supported_experiments("combo")
+  )
 
   filter_expr <- substitute(normalization_type == norm_type & fit_source == fit_src,
                             list(norm_type = normalization_type, fit_src = fit_source))
@@ -1713,8 +1729,10 @@ pheatmap_with_anno_combo_metrics <- function(
 # helpers ----
 #' Get Legend Title
 #'
-#' @param normalization_type string with normalization types to be selected
-#'                           one of: "GR" ("GRvalue") or "RV" ("RelativeViability")
+#' @param normalization_type string with the normalization type to plot, or \code{NULL} (default) for
+#'   the first one of the experiment type: the first value its fit profile slices by, which is "GR"
+#'   for the built-in types. A type that the experiment type does not declare is an
+#'   error; a declared one that is not in the rows gives a warning.
 #' @param metric string name of the metric
 #'    one of: "xc50"("GR50" or "IC50" - respectively depending on \code{normalization_type}),
 #'    "x_max" ("GR Max" or "E Max") or x_mean" ("GR Mean" or "RV Mean")
@@ -1733,11 +1751,11 @@ pheatmap_with_anno_combo_metrics <- function(
 #' @return character title for heatmap
 #' @export
 get_hm_title <- function(metric = "xc50",
-                         normalization_type = "GR",
+                         normalization_type = NULL,
                          dataset_name = NULL) {
 
   checkmate::assert_string(dataset_name, null.ok = TRUE)
-  checkmate::assert_choice(normalization_type, choices = c("GR", "RV"))
+  normalization_type <- .resolve_normalization_type(normalization_type, NULL, NULL)
   # Allow for using any column (even custom), e.g. xc50_sd
   checkmate::assert_character(metric)
   title_metric <-
@@ -1762,8 +1780,10 @@ get_hm_title <- function(metric = "xc50",
 #'  \code{data.table} representing data from the \code{scores} assay,
 #'  outputted by \code{\link[gDRutils:convert_se_assay_to_dt]{gDRutils::convert_se_assay_to_dt}}
 #'  and combo \code{SummarizedExperiment}
-#' @param normalization_type string with normalization types to be selected
-#'                           one of: "GR" ("GRvalue") or "RV" ("RelativeViability")
+#' @param normalization_type string with the normalization type to plot, or \code{NULL} (default) for
+#'   the first one of the experiment type: the first value its fit profile slices by, which is "GR"
+#'   for the built-in types. A type that the experiment type does not declare is an
+#'   error; a declared one that is not in the rows gives a warning.
 #' @param metric string name of the metric;
 #'  one of: "xc50" ("GR50" or "IC50" - respectively depending on \code{normalization_type}),
 #'  "x_max" ("GR Max" or "E Max") or "x_mean" ("GR Mean" or "RV Mean");
@@ -1804,7 +1824,7 @@ get_hm_title <- function(metric = "xc50",
 #'
 #' @export
 prep_pheatmap_matrix <- function(dt_response,
-                                 normalization_type = "GR",
+                                 normalization_type = NULL,
                                  metric = "xc50",
                                  fit_source = "gDR",
                                  experiment_type = gDRutils::get_supported_experiments("sa"),
@@ -1816,11 +1836,11 @@ prep_pheatmap_matrix <- function(dt_response,
   drug_name_2 <- gDRutils::get_env_identifiers("drug_name2")
 
   checkmate::assert_data_table(dt_response)
-  checkmate::assert_choice(normalization_type, choices = c("GR", "RV"))
   numeric_columns <- names(dt_response)[vapply(dt_response, is.numeric, logical(1))]
   checkmate::assert_choice(metric, choices = numeric_columns)
   checkmate::assert_string(fit_source, null.ok = TRUE)
   checkmate::assert_choice(experiment_type, choices = gDRutils::get_supported_experiments())
+  normalization_type <- .resolve_normalization_type(normalization_type, dt_response, experiment_type)
   checkmate::assert_flag(remove_na_only)
   checkmate::assert_string(series_col)
   if (experiment_type == gDRutils::get_supported_experiments("cd")) {

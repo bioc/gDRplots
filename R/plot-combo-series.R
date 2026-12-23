@@ -28,8 +28,10 @@
 #'    \code{layout = "codilution"}.
 #' @param fixed_drug string with the drug held at fixed concentrations in a co-treatment,
 #'    \code{"drug_2"} (default) or \code{"drug_1"}. Used only with \code{layout = "cotreatment"}.
-#' @param normalization_type string with normalization_types to be selected
-#'                           one of: "GR" ("GRvalue") or "RV" ("RelativeViability")
+#' @param normalization_type string with the normalization type to plot, or \code{NULL} (default) for
+#'   the first one of the experiment type: the first value its fit profile slices by, which is "GR"
+#'   for the built-in types. A type that the experiment type does not declare is an
+#'   error; a declared one that is not in the rows gives a warning.
 #' @param colors_vec character vector of colors (name or hex value), matched to the curves by
 #'    position, or by name if fully named; missing entries fall back to the default palette.
 #'    By default the co-dilution curves take the default palette (\code{\link{get_qual_colors}})
@@ -104,7 +106,7 @@ plot_dose_response_combo_series <- function(dt_metrics,
                                             layout = "codilution",
                                             ratio = NULL,
                                             fixed_drug = "drug_2",
-                                            normalization_type = "GR",
+                                            normalization_type = NULL,
                                             colors_vec = NULL,
                                             fit_source = "gDR",
                                             ncol = 3L,  # nolint undesirable_function_linter.
@@ -125,7 +127,10 @@ plot_dose_response_combo_series <- function(dt_metrics,
   checkmate::assert_choice(layout, choices = c("codilution", "cotreatment"))
   checkmate::assert_number(ratio, lower = 0, null.ok = TRUE)
   checkmate::assert_choice(fixed_drug, choices = c("drug_1", "drug_2"))
-  checkmate::assert_choice(normalization_type, choices = c("GR", "RV"))
+  normalization_type <- .resolve_normalization_type(
+    normalization_type, dt_metrics,
+    if (is.null(experiment_type)) gDRutils::get_supported_experiments("combo") else experiment_type
+  )
   checkmate::assert_character(colors_vec, null.ok = TRUE)
   checkmate::assert_string(fit_source)
   checkmate::assert_int(ncol, lower = 1) # nolint undesirable_function_linter.

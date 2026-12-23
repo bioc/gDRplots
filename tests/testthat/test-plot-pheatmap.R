@@ -150,7 +150,7 @@ test_that("pheatmap_qc works as expected", {
                "Assertion on 'dt_average' failed: Must be a data.table")
   expect_error(pheatmap_qc(dt_average = dt_average,
                            normalization_type = "XX"),
-               "Assertion on 'normalization_type' failed: Must be element of set")
+               "is not declared by the experiment type")
   expect_error(pheatmap_qc(dt_average = dt_average,
                            metric = "xxx"),
                "Assertion on 'metric' failed: Must be element of set")
@@ -506,7 +506,7 @@ test_that("pheatmap_with_anno_sa works as expected", {
                "Assertion on 'dt_metrics_capped' failed: Must be a data.table")
   expect_error(pheatmap_with_anno_sa(dt_metrics = dt_metrics,
                                      normalization_type = "XX"),
-               "Assertion on 'normalization_type' failed: Must be element of set")
+               "is not declared by the experiment type")
   expect_error(pheatmap_with_anno_sa(dt_metrics = dt_metrics,
                                      metric = "xxx"),
                "Assertion on 'metric' failed: Must be element of set")
@@ -733,7 +733,7 @@ test_that("pheatmap_with_anno_cd works as expected", {
                "Assertion on 'dt_metrics' failed: Must be a data.table")
   expect_error(pheatmap_with_anno_cd(dt_metrics = dt_metrics,
                                      normalization_type = "XX"),
-               "Assertion on 'normalization_type' failed: Must be element of set")
+               "is not declared by the experiment type")
   expect_error(pheatmap_with_anno_cd(dt_metrics = dt_metrics,
                                      metric = "xxx"),
                "Assertion on 'metric' failed: Must be element of set")
@@ -1140,7 +1140,7 @@ test_that("pheatmap_with_anno_combo works as expected", {
                "Assertion on 'dt_scores' failed: Must be a data.table")
   expect_error(pheatmap_with_anno_combo(dt_scores = dt_scores,
                                         normalization_type = "XX"),
-               "Assertion on 'normalization_type' failed: Must be element of set")
+               "is not declared by the experiment type")
   expect_error(pheatmap_with_anno_combo(dt_scores = dt_scores,
                                         metric = "xxx"),
                "Assertion on 'metric' failed: Must be element of set")
@@ -1327,7 +1327,7 @@ test_that("prep_pheatmap_matrix works as expected", {
                "Assertion on 'dt_response' failed: Must be a data.table")
   expect_error(prep_pheatmap_matrix(dt_response = dt_metrics,
                                     normalization_type = "XX"),
-               "Assertion on 'normalization_type' failed: Must be element of set")
+               "is not declared by the experiment type")
   expect_error(prep_pheatmap_matrix(dt_response = dt_metrics,
                                     metric = "IC50"),
                "Assertion on 'metric' failed: Must be element of set")

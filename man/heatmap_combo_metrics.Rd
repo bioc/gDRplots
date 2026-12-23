@@ -11,7 +11,7 @@ heatmap_combo_metrics(
   drug2_name,
   cl_name,
   metric = "smooth",
-  normalization_type = "GR",
+  normalization_type = NULL,
   iso_levels = c("0.25", "0.5", "0.75"),
   colors_vec_smooth = NULL,
   colors_vec_excess = NULL,
@@ -42,8 +42,10 @@ e.g. "smooth"("Smooth GR" or "Smooth RV" - respectively depending on \code{norma
 "hsa_excess"("Bliss Excess GR" or "Bliss Excess RV"), "bliss_excess" ("Bliss Excess GR" or "Bliss Excess RV")
 or a column written by a custom fit, such as a fitted MuSyC surface}
 
-\item{normalization_type}{string with normalization_types to be selected
-one of: "GR" ("GRvalue") or "RV" ("RelativeViability")}
+\item{normalization_type}{string with the normalization type to plot, or \code{NULL} (default) for
+the first one of the experiment type: the first value its fit profile slices by, which is "GR"
+for the built-in types. A type that the experiment type does not declare is an
+error; a declared one that is not in the rows gives a warning.}
 
 \item{iso_levels}{character vector with isobologram levels to be selected}
 

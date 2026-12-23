@@ -9,7 +9,7 @@ plot_dose_response_sa_by_drugs(
   dt_average,
   cellline_name_vec = NULL,
   drug_name_vec = NULL,
-  normalization_type = "GR",
+  normalization_type = NULL,
   colors_vec = NULL,
   plot_averaged_flag = TRUE,
   plot_fit_flag = TRUE,
@@ -30,8 +30,10 @@ and single-agent \code{SummarizedExperiment}}
 
 \item{drug_name_vec}{character vector with drug names to be plotted (Drug Name)}
 
-\item{normalization_type}{string with normalization_types to be selected
-one of: "GR" ("GRvalue") or "RV" ("RelativeViability")}
+\item{normalization_type}{string with the normalization type to plot, or \code{NULL} (default) for
+the first one of the experiment type: the first value its fit profile slices by, which is "GR"
+for the built-in types. A type that the experiment type does not declare is an
+error; a declared one that is not in the rows gives a warning.}
 
 \item{colors_vec}{character vector of colors (name or hex value), matched
 to \code{group_names} by position, or by name if fully named. Invalid,

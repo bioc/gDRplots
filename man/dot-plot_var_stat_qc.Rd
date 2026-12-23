@@ -23,8 +23,10 @@ and one fit source}
 
 \item{metric}{string with variable name to be plotted; it has to be in \code{dt_assay}}
 
-\item{normalization_type}{string with normalization_types to be selected
-one of: "GR" ("GRvalue") or "RV" ("RelativeViability")}
+\item{normalization_type}{string with the normalization type to plot, or \code{NULL} (default) for
+the first one of the experiment type: the first value its fit profile slices by, which is "GR"
+for the built-in types. A type that the experiment type does not declare is an
+error; a declared one that is not in the rows gives a warning.}
 
 \item{with_table}{logical whether table with metric values should be shown next to the plot}
 }

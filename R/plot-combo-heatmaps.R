@@ -13,8 +13,10 @@
 #'   e.g. "smooth"("Smooth GR" or "Smooth RV" - respectively depending on \code{normalization_type}),
 #'   "hsa_excess"("Bliss Excess GR" or "Bliss Excess RV"), "bliss_excess" ("Bliss Excess GR" or "Bliss Excess RV")
 #'   or a column written by a custom fit, such as a fitted MuSyC surface
-#' @param normalization_type string with normalization_types to be selected
-#'                           one of: "GR" ("GRvalue") or "RV" ("RelativeViability")
+#' @param normalization_type string with the normalization type to plot, or \code{NULL} (default) for
+#'   the first one of the experiment type: the first value its fit profile slices by, which is "GR"
+#'   for the built-in types. A type that the experiment type does not declare is an
+#'   error; a declared one that is not in the rows gives a warning.
 #' @param iso_levels character vector with isobologram levels to be selected
 #' @param colors_vec_smooth character vector of colors (valid names or hex codes) used in the heatmap
 #'    for smooth values; the default is the dark purple-light grey palette
@@ -115,7 +117,7 @@ heatmap_combo_metrics <- function(
     drug2_name,
     cl_name,
     metric = "smooth",
-    normalization_type = "GR",
+    normalization_type = NULL,
     iso_levels = c("0.25", "0.5", "0.75"),
     colors_vec_smooth = NULL,
     colors_vec_excess = NULL,
@@ -149,7 +151,10 @@ heatmap_combo_metrics <- function(
     scale_type <- .get_scale_type(metric)
   }
   checkmate::assert_choice(scale_type, choices = c("smooth", "excess"))
-  checkmate::assert_choice(normalization_type, choices = c("GR", "RV"))
+  normalization_type <- .resolve_normalization_type(
+    normalization_type, dt_excess,
+    gDRutils::get_supported_experiments("combo")
+  )
   checkmate::assert_data_table(dt_isobolograms, null.ok = TRUE)
   if (!is.null(dt_isobolograms)) {
     checkmate::assert_character(iso_levels, null.ok = TRUE)
@@ -420,7 +425,7 @@ heatmap_combo_metrics_panel <- function(
     drug1_name,
     drug2_name,
     cl_name,
-    normalization_type = "GR",
+    normalization_type = NULL,
     iso_levels = c("0.25", "0.5", "0.75"),
     colors_vec_smooth = NULL,
     colors_vec_excess = NULL,
@@ -446,7 +451,10 @@ heatmap_combo_metrics_panel <- function(
   checkmate::assert_choice(drug2_name, choices = as.character(dt_excess[[drug_name_2]]))
   checkmate::assert_string(cl_name)
   checkmate::assert_choice(cl_name, choices = as.character(dt_excess[[cellline_name]]))
-  checkmate::assert_choice(normalization_type, choices = c("GR", "RV"))
+  normalization_type <- .resolve_normalization_type(
+    normalization_type, dt_excess,
+    gDRutils::get_supported_experiments("combo")
+  )
   checkmate::assert_data_table(dt_isobolograms, null.ok = TRUE)
   if (!is.null(dt_isobolograms)) {
     checkmate::assert_character(iso_levels, null.ok = TRUE)
@@ -802,7 +810,7 @@ plot_combination_index <- function(
     drug1_name,
     drug2_name,
     cl_name,
-    normalization_type = "GR",
+    normalization_type = NULL,
     iso_levels = c("0.25", "0.5", "0.75"),
     colors_vec_iso = NULL) {
 
@@ -819,7 +827,10 @@ plot_combination_index <- function(
   checkmate::assert_choice(drug2_name, choices = as.character(dt_isobolograms[[drug_name_2]]))
   checkmate::assert_string(cl_name)
   checkmate::assert_choice(cl_name, choices = as.character(dt_isobolograms[[cellline_name]]))
-  checkmate::assert_choice(normalization_type, choices = c("GR", "RV"))
+  normalization_type <- .resolve_normalization_type(
+    normalization_type, dt_excess,
+    gDRutils::get_supported_experiments("combo")
+  )
   checkmate::assert_character(iso_levels)
   checkmate::assert_numeric(as.numeric(iso_levels))
   checkmate::assert_names(names(dt_isobolograms), must.include = "iso_level")
@@ -944,8 +955,10 @@ plot_combination_index <- function(
 #' @param drug1_name string with drug name to be plotted (identifiers \code{DrugName})
 #' @param drug2_name string with co-drug name to be plotted (identifiers \code{DrugName_2})
 #' @param cl_name string with cell line to be plotted (identifiers \code{CellLineName})
-#' @param normalization_type string with normalization_types to be selected
-#'                           one of: "GR" ("GRvalue") or "RV" ("RelativeViability")
+#' @param normalization_type string with the normalization type to plot, or \code{NULL} (default) for
+#'   the first one of the experiment type: the first value its fit profile slices by, which is "GR"
+#'   for the built-in types. A type that the experiment type does not declare is an
+#'   error; a declared one that is not in the rows gives a warning.
 #' @param metric string name of the combo metric;
 #'   one of: "smooth" ("Smooth GR" or "Smooth RV" - respectively depending on \code{normalization_type})
 #'   "hsa_excess" ("Bliss Excess GR" or "Bliss Excess RV") or "bliss_excess"
@@ -1031,7 +1044,7 @@ heatmap_combo_with_isoref <- function(
     drug1_name,
     drug2_name,
     cl_name,
-    normalization_type = "GR",
+    normalization_type = NULL,
     metric = "smooth",
     iso_levels = "0.5",
     colors_vec = NULL,
@@ -1054,7 +1067,10 @@ heatmap_combo_with_isoref <- function(
   checkmate::assert_choice(drug2_name, choices = as.character(dt_excess[[drug_name_2]]))
   checkmate::assert_string(cl_name)
   checkmate::assert_choice(cl_name, choices = as.character(dt_excess[[cellline_name]]))
-  checkmate::assert_choice(normalization_type, choices = c("GR", "RV"))
+  normalization_type <- .resolve_normalization_type(
+    normalization_type, dt_excess,
+    gDRutils::get_supported_experiments("combo")
+  )
   checkmate::assert_choice(metric, choices = names(gDRutils::get_combo_excess_field_names()))
   checkmate::assert_character(colors_vec_iso, null.ok = TRUE)
   if (!is.null(iso_levels)) checkmate::assert_numeric(as.numeric(iso_levels))
@@ -1301,7 +1317,7 @@ heatmap_combo_with_isoref_panel <- function(
     drug1_name,
     drug2_name,
     cl_names,
-    normalization_type = "GR",
+    normalization_type = NULL,
     metric = "smooth",
     iso_levels = "0.5",
     colors_vec = NULL,
@@ -1323,7 +1339,10 @@ heatmap_combo_with_isoref_panel <- function(
   checkmate::assert_string(drug2_name)
   checkmate::assert_choice(drug2_name, choices = as.character(dt_excess[[drug_name_2]]))
   checkmate::assert_character(cl_names, null.ok = TRUE)
-  checkmate::assert_choice(normalization_type, choices = c("GR", "RV"))
+  normalization_type <- .resolve_normalization_type(
+    normalization_type, dt_excess,
+    gDRutils::get_supported_experiments("combo")
+  )
   checkmate::assert_choice(metric, choices = names(gDRutils::get_combo_excess_field_names()))
   checkmate::assert_character(iso_levels, null.ok = TRUE)
   if (!is.null(iso_levels)) {
@@ -1468,7 +1487,7 @@ heatmap_combo_with_isoref_panel_common <- function(
     drug1_name,
     drug2_name,
     cl_names,
-    normalization_type = "GR",
+    normalization_type = NULL,
     metric = "smooth",
     iso_levels = "0.5",
     colors_vec = NULL,
@@ -1490,7 +1509,10 @@ heatmap_combo_with_isoref_panel_common <- function(
   checkmate::assert_string(drug2_name)
   checkmate::assert_choice(drug2_name, choices = as.character(dt_excess[[drug_name_2]]))
   checkmate::assert_character(cl_names, null.ok = TRUE)
-  checkmate::assert_choice(normalization_type, choices = c("GR", "RV"))
+  normalization_type <- .resolve_normalization_type(
+    normalization_type, dt_excess,
+    gDRutils::get_supported_experiments("combo")
+  )
   checkmate::assert_choice(metric, choices = names(gDRutils::get_combo_excess_field_names()))
   checkmate::assert_character(iso_levels, null.ok = TRUE)
   if (!is.null(iso_levels)) {
@@ -1773,7 +1795,7 @@ heatmap_combo_with_isoref_panel_independent <- function(
     drug1_name,
     drug2_name,
     cl_names,
-    normalization_type = "GR",
+    normalization_type = NULL,
     metric = "smooth",
     iso_levels = "0.5",
     colors_vec = NULL,
@@ -1795,7 +1817,10 @@ heatmap_combo_with_isoref_panel_independent <- function(
   checkmate::assert_string(drug2_name)
   checkmate::assert_choice(drug2_name, choices = as.character(dt_excess[[drug_name_2]]))
   checkmate::assert_character(cl_names, null.ok = TRUE)
-  checkmate::assert_choice(normalization_type, choices = c("GR", "RV"))
+  normalization_type <- .resolve_normalization_type(
+    normalization_type, dt_excess,
+    gDRutils::get_supported_experiments("combo")
+  )
   checkmate::assert_choice(metric, choices = names(gDRutils::get_combo_excess_field_names()))
   checkmate::assert_character(iso_levels, null.ok = TRUE)
   if (!is.null(iso_levels)) {

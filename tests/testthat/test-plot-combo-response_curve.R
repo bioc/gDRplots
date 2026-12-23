@@ -115,7 +115,7 @@ test_that("plot_dose_response_combo works as expected", {
                                         drug2_name = drug2_name,
                                         cl_name = cl_name,
                                         normalization_type = "AA"),
-               "Assertion on 'normalization_type' failed: Must be element of set")
+               "is not declared by the experiment type")
 
   expect_error(plot_dose_response_combo(dt_average = dt_average,
                                         drug1_name = drug1_name,
@@ -259,7 +259,7 @@ test_that("plot_dose_response_combo_panel works as expected", {
   expect_error(plot_dose_response_combo_panel(dt_average = dt_average,
                                               cl_name = cl_name,
                                               normalization_type = "AA"),
-               "Assertion on 'normalization_type' failed: Must be element of set")
+               "is not declared by the experiment type")
 
   expect_error(plot_dose_response_combo_panel(dt_average = dt_average,
                                               cl_name = cl_name,

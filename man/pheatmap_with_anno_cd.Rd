@@ -6,7 +6,7 @@
 \usage{
 pheatmap_with_anno_cd(
   dt_metrics,
-  normalization_type = "GR",
+  normalization_type = NULL,
   metric = "xc50",
   fit_source = "gDR",
   hm_title = NA,
@@ -28,8 +28,10 @@ and co-dilution \code{SummarizedExperiment}, or combination \code{SummarizedExpe
 reduced to one series per drug pair, \code{series_col} value and cell line
 (for example the rows of one \code{dilution_drug})}
 
-\item{normalization_type}{string with normalization types to be selected
-one of: "GR" ("GRvalue") or "RV" ("RelativeViability")}
+\item{normalization_type}{string with the normalization type to plot, or \code{NULL} (default) for
+the first one of the experiment type: the first value its fit profile slices by, which is "GR"
+for the built-in types. A type that the experiment type does not declare is an
+error; a declared one that is not in the rows gives a warning.}
 
 \item{metric}{string name of the metric;
 one of: "xc50" ("GR50" or "IC50" - respectively depending on \code{normalization_type}),
