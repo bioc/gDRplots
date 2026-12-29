@@ -28,7 +28,7 @@ capped limits (min and max) for given numeric vector
 The fixed bounds come from the \code{HM_LIMITS} entry of \code{settings.json}:
 \code{SMOOTH_MAX} is the lowest upper limit and \code{SMOOTH_MIN} the lower limit
 of the smooth scale (GR may go below it), \code{EXCESS_ABS_MIN} is the smallest
-half-range of the excess scale.
+half-range of the excess scale. Input without finite values gives the fixed bounds.
 }
 \examples{
 \donttest{
