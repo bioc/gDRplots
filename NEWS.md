@@ -1,3 +1,6 @@
+## gDRplots 1.1.16 - 2026-12-28
+* add the argument `experiment_type` to the single-agent metric boxplots, labelling the metric as the record does
+
 ## gDRplots 1.1.15 - 2026-12-27
 * fix `pheatmap_qc` for a cell line column not named `clid`: the formula and row labels used the literal name
 

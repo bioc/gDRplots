@@ -267,3 +267,53 @@
   }
   label
 }
+
+#' Get the label of a metric
+#'
+#' The label is the one that the record of the experiment type declares for the metric (the
+#' \code{metrics} field of \code{\link[gDRutils:get_experiment_type]{gDRutils::get_experiment_type}})
+#' and the normalization type, when the entry applies to it. Otherwise it is the name that
+#' \code{\link[gDRutils:prettify_flat_metrics]{gDRutils::prettify_flat_metrics}} gives to
+#' \code{<metric>_<normalization_type>}, the label of the plots before the types were registered.
+#' \code{xc50} is drawn on a log10 scale, so its label says so. A type that is not registered gives a
+#' warning and the fallback.
+#'
+#' @param metric string with the name of the metric column, for example \code{"xc50"}
+#' @param normalization_type string with the id of the normalization type
+#' @param experiment_type string with the name or the key of an experiment type registered in
+#'   gDRutils, or \code{NULL}
+#'
+#' @return string with the label
+#'
+#' @examples
+#' \donttest{
+#' gDRplots:::.get_metric_label("xc50", "GR")
+#' gDRplots:::.get_metric_label("x_max", "RV", gDRutils::get_supported_experiments("sa"))
+#' }
+#'
+#' @keywords internal
+.get_metric_label <- function(metric, normalization_type, experiment_type = NULL) {
+  checkmate::assert_string(metric)
+  checkmate::assert_string(normalization_type)
+  checkmate::assert_string(experiment_type, null.ok = TRUE)
+  label <- gDRutils::prettify_flat_metrics(sprintf("%s_%s", metric, normalization_type), human_readable = TRUE)
+  if (!is.null(experiment_type)) {
+    registered <- gDRutils::get_experiment_types()
+    known <- c(names(registered), vapply(registered, function(record) record[["key"]], character(1)))
+    if (!experiment_type %in% known) {
+      warning(sprintf("the experiment type '%s' is not registered, so '%s' is labelled '%s'",
+                      experiment_type, metric, label), call. = FALSE)
+    } else {
+      for (entry in gDRutils::get_experiment_type(experiment_type)[["metrics"]]) {
+        applies <- !length(entry[["normalizations"]]) || normalization_type %in% entry[["normalizations"]]
+        declared <- entry[["label"]]
+        if (identical(entry[["name"]], metric) && applies && is.character(declared) && length(declared) == 1L &&
+            !is.na(declared) && nzchar(declared)) {
+          label <- declared
+          break
+        }
+      }
+    }
+  }
+  if (metric == "xc50") sprintf("log10(%s)", label) else label
+}

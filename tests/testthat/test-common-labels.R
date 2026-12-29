@@ -357,3 +357,38 @@ test_that(".get_normalization_label falls back for the ids that a type does not 
 test_that("the titles of the normalization types of a report are the ones that the report shows", {
   expect_identical(.NORMALIZATION_TITLES, c(RV = "Relative Viability", GR = "GR Value"))
 })
+
+
+test_that(".get_metric_label takes the label the record declares, and otherwise the label of the plots", {
+  expect_identical(.get_metric_label("xc50", "GR"), get_hm_title("xc50", "GR"))
+  expect_identical(.get_metric_label("x_max", "RV"), get_hm_title("x_max", "RV"))
+  # a type given by name takes the label of its record; NULL keeps the label of the plots
+  sa_metrics <- gDRutils::get_experiment_type("single-agent")[["metrics"]]
+  sa_x_max <- Filter(function(entry) identical(entry[["name"]], "x_max"), sa_metrics)[[1]]
+  expect_identical(.get_metric_label("x_max", "RV", gDRutils::get_supported_experiments("sa")),
+                   sa_x_max[["label"]])
+  gDRutils::with_experiment_types({
+    gDRutils::register_fit_profile("label-test", slicing_cols = "normalization_type",
+                                   slicing_values = c("A", "B"), input_assay = "Averaged")
+    gDRutils::register_experiment_type(
+      name = "label-test", key = "lt", nested_roles = "concentration",
+      assays = list(averaged = "Averaged", metrics = "Metrics"), fit_profiles = "label-test",
+      normalizations = list(list(id = "A", label = "A value"), list(id = "B", label = "B value")),
+      metrics = list(list(name = "ec50", label = "Half-maximal dose", better = "lower"),
+                     list(name = "x_max", label = "Largest effect of B", normalizations = "B"),
+                     list(name = "xc50", label = "Crossing dose"))
+    )
+    expect_identical(.get_metric_label("ec50", "A", "label-test"), "Half-maximal dose")
+    expect_identical(.get_metric_label("ec50", "B", "lt"), "Half-maximal dose")
+    expect_identical(.get_metric_label("x_max", "B", "label-test"), "Largest effect of B")
+    # an entry for other normalizations, and a metric the record does not declare, give the fallback
+    expect_identical(.get_metric_label("x_max", "A", "label-test"),
+                     gDRutils::prettify_flat_metrics("x_max_A", human_readable = TRUE))
+    expect_identical(.get_metric_label("h", "A", "label-test"),
+                     gDRutils::prettify_flat_metrics("h_A", human_readable = TRUE))
+    # xc50 is drawn on a log10 scale
+    expect_identical(.get_metric_label("xc50", "A", "label-test"), "log10(Crossing dose)")
+  })
+  expect_warning(label <- .get_metric_label("ec50", "GR", "no-such-type"), "'no-such-type' is not registered")
+  expect_identical(label, gDRutils::prettify_flat_metrics("ec50_GR", human_readable = TRUE))
+})

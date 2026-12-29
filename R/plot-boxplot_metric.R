@@ -22,6 +22,12 @@
 #' @param colors_vec character vector with colors (name or hex value) to color boxplots;
 #'    for \code{grouped_flag} set as \code{FALSE} only first from vector will be used
 #' @param with_inf a logical flag indicating whether infinite values should be shown on boxplots
+#' @param experiment_type string with the name or the key of an experiment type registered in gDRutils,
+#'   or \code{NULL} (default) for the single-agent type. It gives the default and the allowed values
+#'   of \code{normalization_type}, and the label of \code{metric} on the y axis when its record
+#'   declares one (the \code{metrics} field of
+#'   \code{\link[gDRutils:get_experiment_type]{gDRutils::get_experiment_type}}). With \code{NULL}
+#'   the y axis keeps the label the plots had before the types were registered
 #'
 #' @return \code{ggplot} object containing boxplots for selected single-agent metric
 #'    grouped by \code{group_var}
@@ -65,7 +71,8 @@ plot_boxplot_metric_sa <- function(
     grouped_flag = FALSE,
     colored_pts_flag = FALSE,
     colors_vec = NULL,
-    with_inf = FALSE
+    with_inf = FALSE,
+    experiment_type = NULL
 ) {
 
   cellline_name <- gDRutils::get_env_identifiers("cellline_name")
@@ -85,7 +92,7 @@ plot_boxplot_metric_sa <- function(
     col_var <- drug_MOA
   }
 
-  normalization_type <- .resolve_normalization_type(normalization_type, dt_metrics, NULL)
+  normalization_type <- .resolve_normalization_type(normalization_type, dt_metrics, experiment_type)
   numeric_columns <- names(dt_metrics)[vapply(dt_metrics, is.numeric, logical(1))]
   checkmate::assert_choice(metric, choices = numeric_columns)
   checkmate::assert_names(names(dt_metrics),
@@ -95,6 +102,7 @@ plot_boxplot_metric_sa <- function(
   checkmate::assert_flag(colored_pts_flag)
   checkmate::assert_character(colors_vec, null.ok = TRUE)
   checkmate::assert_flag(with_inf)
+  checkmate::assert_string(experiment_type, null.ok = TRUE)
   boxplot_fill <-
     .get_setting("BOXPLOT_FILL")
   hline_color <-
@@ -198,7 +206,7 @@ plot_boxplot_metric_sa <- function(
   # final
   plt <- plt +
     ggplot2::labs(title = plt_title,
-                  y = get_hm_title(metric, normalization_type),
+                  y = .get_metric_label(metric, normalization_type, experiment_type),
                   x = "") +
     .theme_bw() +
     ggplot2::theme(axis.text.x = ggplot2::element_text(size = 8, angle = 90, vjust = 1, hjust = 1),
@@ -258,7 +266,8 @@ plot_boxplot_metric_sa_by_CLs <- function(
     grouped_flag = FALSE,
     colored_pts_flag = FALSE,
     colors_vec = NULL,
-    with_inf = FALSE
+    with_inf = FALSE,
+    experiment_type = NULL
 ) {
 
   cellline_name <- gDRutils::get_env_identifiers("cellline_name")
@@ -266,7 +275,7 @@ plot_boxplot_metric_sa_by_CLs <- function(
   drug_name <- gDRutils::get_env_identifiers("drug_name")
 
   checkmate::assert_data_table(dt_metrics)
-  normalization_type <- .resolve_normalization_type(normalization_type, dt_metrics, NULL)
+  normalization_type <- .resolve_normalization_type(normalization_type, dt_metrics, experiment_type)
   numeric_columns <- names(dt_metrics)[vapply(dt_metrics, is.numeric, logical(1))]
   checkmate::assert_choice(metric, choices = numeric_columns)
   checkmate::assert_names(names(dt_metrics),
@@ -276,6 +285,7 @@ plot_boxplot_metric_sa_by_CLs <- function(
   checkmate::assert_flag(colored_pts_flag)
   checkmate::assert_character(colors_vec, null.ok = TRUE)
   checkmate::assert_flag(with_inf)
+  checkmate::assert_string(experiment_type, null.ok = TRUE)
 
   plt <-
     plot_boxplot_metric_sa(
@@ -287,7 +297,8 @@ plot_boxplot_metric_sa_by_CLs <- function(
       grouped_flag = grouped_flag,
       colored_pts_flag = colored_pts_flag,
       colors_vec = colors_vec,
-      with_inf = with_inf
+      with_inf = with_inf,
+      experiment_type = experiment_type
     )
 
   return(plt)
@@ -341,7 +352,8 @@ plot_boxplot_metric_sa_by_drugs <- function(
     grouped_flag = FALSE,
     colored_pts_flag = FALSE,
     colors_vec = NULL,
-    with_inf = FALSE
+    with_inf = FALSE,
+    experiment_type = NULL
 ) {
 
   cellline_name <- gDRutils::get_env_identifiers("cellline_name")
@@ -349,7 +361,7 @@ plot_boxplot_metric_sa_by_drugs <- function(
   drug_MOA <- gDRutils::get_env_identifiers("drug_moa")
 
   checkmate::assert_data_table(dt_metrics)
-  normalization_type <- .resolve_normalization_type(normalization_type, dt_metrics, NULL)
+  normalization_type <- .resolve_normalization_type(normalization_type, dt_metrics, experiment_type)
   numeric_columns <- names(dt_metrics)[vapply(dt_metrics, is.numeric, logical(1))]
   checkmate::assert_choice(metric, choices = numeric_columns)
   checkmate::assert_names(names(dt_metrics),
@@ -359,6 +371,7 @@ plot_boxplot_metric_sa_by_drugs <- function(
   checkmate::assert_flag(colored_pts_flag)
   checkmate::assert_character(colors_vec, null.ok = TRUE)
   checkmate::assert_flag(with_inf)
+  checkmate::assert_string(experiment_type, null.ok = TRUE)
 
   plt <-
     plot_boxplot_metric_sa(
@@ -370,7 +383,8 @@ plot_boxplot_metric_sa_by_drugs <- function(
       grouped_flag = grouped_flag,
       colored_pts_flag = colored_pts_flag,
       colors_vec = colors_vec,
-      with_inf = with_inf
+      with_inf = with_inf,
+      experiment_type = experiment_type
     )
 
   return(plt)

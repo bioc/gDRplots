@@ -12,7 +12,8 @@ plot_boxplot_metric_sa_by_drugs(
   grouped_flag = FALSE,
   colored_pts_flag = FALSE,
   colors_vec = NULL,
-  with_inf = FALSE
+  with_inf = FALSE,
+  experiment_type = NULL
 )
 }
 \arguments{
@@ -44,6 +45,13 @@ and similarly vice versa}
 for \code{grouped_flag} set as \code{FALSE} only first from vector will be used}
 
 \item{with_inf}{a logical flag indicating whether infinite values should be shown on boxplots}
+
+\item{experiment_type}{string with the name or the key of an experiment type registered in gDRutils,
+or \code{NULL} (default) for the single-agent type. It gives the default and the allowed values
+of \code{normalization_type}, and the label of \code{metric} on the y axis when its record
+declares one (the \code{metrics} field of
+\code{\link[gDRutils:get_experiment_type]{gDRutils::get_experiment_type}}). With \code{NULL}
+the y axis keeps the label the plots had before the types were registered}
 }
 \value{
 \code{ggplot} object containing boxplots for selected single-agent metric
