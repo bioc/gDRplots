@@ -139,7 +139,7 @@ pheatmap_qc <- function(
                                          trimws(format(tab_response[["rconcs_2"]], scientific = FALSE)))
   col_pivot_name <- "col_pivot_name"
   tryCatch({
-    fm_string <- "clid ~ col_pivot_name"
+    fm_string <- sprintf("`%s` ~ col_pivot_name", clid)
     tab_plot <- data.table::dcast(
       data = tab_response,
       formula = stats::as.formula(fm_string),
@@ -216,7 +216,8 @@ pheatmap_qc <- function(
 
   # heatmap labels
   if (lbl_by_CellLineName) {
-    row_lbls <- tab_response[match(rownames(mat_cvd), clid), unique(.SD), .SDcols = c(cellline_name, clid)]
+    row_idx <- match(rownames(mat_cvd), tab_response[[clid]])
+    row_lbls <- tab_response[row_idx, unique(.SD), .SDcols = c(cellline_name, clid)]
     # re-label
     rownames(mat_cvd) <- row_lbls[[cellline_name]]
   }

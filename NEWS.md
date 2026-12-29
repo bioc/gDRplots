@@ -1,3 +1,6 @@
+## gDRplots 1.1.15 - 2026-12-27
+* fix `pheatmap_qc` for a cell line column not named `clid`: the formula and row labels used the literal name
+
 ## gDRplots 1.1.14 - 2026-12-22
 * change the default `normalization_type` of the plots to the first one of the experiment type, "GR" if built in
 * add an error that names a normalization the experiment type does not declare, so a registered type can plot its own

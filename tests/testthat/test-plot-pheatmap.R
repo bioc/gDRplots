@@ -183,6 +183,25 @@ test_that("pheatmap_qc works as expected", {
                "Assertion on 'lbl_by_DrugName' failed: Must be of type 'logical flag'")
 })
 
+test_that("pheatmap_qc takes the cell line column from the identifiers", {
+  mae <- gDRutils::get_synthetic_data("combo_matrix")
+  se <- mae[[gDRutils::get_supported_experiments("sa")]][2:5, ]
+  dt_average <- gDRutils::convert_se_assay_to_dt(se = se, assay_name = "Averaged")
+  dt_renamed <- data.table::copy(dt_average)
+  data.table::setnames(dt_renamed, "clid", "cell_id")
+
+  for (lbl in c(FALSE, TRUE)) {
+    hm_default <- pheatmap_qc(dt_average = dt_average, lbl_by_CellLineName = lbl)
+    hm_renamed <- gDRutils::with_identifiers(
+      list(cellline = "cell_id"),
+      pheatmap_qc(dt_average = dt_renamed, lbl_by_CellLineName = lbl)
+    )
+    expect_identical(hm_renamed$gtable$grobs[[3]]$label, hm_default$gtable$grobs[[3]]$label)
+    expect_identical(hm_renamed$tree_row$order, hm_default$tree_row$order)
+  }
+  expect_identical(gDRutils::get_env_identifiers("cellline"), "clid")
+})
+
 test_that("pheatmap_with_anno_sa works as expected", {
   mae <- gDRutils::get_synthetic_data("combo_matrix_small")
   se <- mae[[gDRutils::get_supported_experiments("sa")]]
