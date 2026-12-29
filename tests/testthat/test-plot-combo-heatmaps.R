@@ -1132,6 +1132,21 @@ test_that("prep_hm_limits works as expected", {
                "Assertion on 'normalization_type' failed: Must be element of set")
 })
 
+test_that("HM_LIMITS setting holds the fixed bounds of the combo heatmaps", {
+  hm_limits <- .get_setting("HM_LIMITS")
+  expect_type(hm_limits, "list")
+  expect_setequal(names(hm_limits), c("SMOOTH_MIN", "SMOOTH_MAX", "SMOOTH_CAP", "EXCESS_ABS_MIN"))
+  expect_equal(hm_limits$SMOOTH_MIN, 0)
+  expect_equal(hm_limits$SMOOTH_MAX, 1)
+  expect_equal(hm_limits$SMOOTH_CAP, 1.1)
+  expect_equal(hm_limits$EXCESS_ABS_MIN, 0.25)
+
+  # the bounds of prep_hm_limits follow the setting
+  expect_equal(prep_hm_limits(c(0.2, 0.5)), c(hm_limits$SMOOTH_MIN, hm_limits$SMOOTH_MAX))
+  expect_equal(prep_hm_limits(c(-0.01, 0.01), scale_type = "excess"),
+               c(-hm_limits$EXCESS_ABS_MIN, hm_limits$EXCESS_ABS_MIN))
+})
+
 test_that("transform_log_conc works as expected", {
   vec <- c(0, 0.003, 0.01, 0.03)
   result <- log10(vec)
