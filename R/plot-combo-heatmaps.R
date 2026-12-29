@@ -239,7 +239,8 @@ heatmap_combo_metrics <- function(
       ggplot2::theme(aspect.ratio = 1)
   } else {
     if (scale_type == "smooth") {
-      dt_[[metric]] <- pmin(1.1, dt_[[metric]])
+      smooth_cap <- .get_setting("HM_LIMITS")$SMOOTH_CAP
+      dt_[[metric]] <- pmin(smooth_cap, dt_[[metric]])
     }
 
     conc_y <- if (swap_axes) dt_[[conc_2]] else dt_[[conc]]
@@ -546,7 +547,8 @@ heatmap_combo_metrics_panel <- function(
         .theme_bw() +
         ggplot2::theme(aspect.ratio = 1)
     } else {
-      dt_[[mx_name]] <- pmin(1.1, dt_[[mx_name]])
+      smooth_cap <- .get_setting("HM_LIMITS")$SMOOTH_CAP
+      dt_[[mx_name]] <- pmin(smooth_cap, dt_[[mx_name]])
 
       conc_y <- if (swap_axes) dt_[[conc_2]] else dt_[[conc]]
       conc_x <- if (swap_axes) dt_[[conc]] else dt_[[conc_2]]
@@ -1120,7 +1122,8 @@ heatmap_combo_with_isoref <- function(
       .theme_bw() +
       ggplot2::theme(aspect.ratio = 1)
   } else {
-    dt_[[metric]] <- pmin(1.1, dt_[[metric]])
+    smooth_cap <- .get_setting("HM_LIMITS")$SMOOTH_CAP
+    dt_[[metric]] <- pmin(smooth_cap, dt_[[metric]])
 
     conc_y <- if (swap_axes) dt_[[conc_2]] else dt_[[conc]]
     conc_x <- if (swap_axes) dt_[[conc]] else dt_[[conc_2]]
@@ -1595,9 +1598,10 @@ heatmap_combo_with_isoref_panel_common <- function(
     conc_2
   }
 
+  smooth_cap <- .get_setting("HM_LIMITS")$SMOOTH_CAP
   dt_tile <- dt_all[get(cellline_name) %in% cl_names, ][,
                                                         `:=`(
-                                                          metric = pmin(1.1, get(metric)),
+                                                          metric = pmin(smooth_cap, get(metric)),
                                                           pos_y = transform_log_conc(get(conc_y)),
                                                           pos_x = transform_log_conc(get(conc_x))
                                                         ),
@@ -1901,6 +1905,11 @@ heatmap_combo_with_isoref_panel_independent <- function(
 
 #' Calculate limit for combo heatmap with gDR assumptions
 #'
+#' The fixed bounds come from the \code{HM_LIMITS} entry of \code{settings.json}:
+#' \code{SMOOTH_MAX} is the lowest upper limit and \code{SMOOTH_MIN} the lower limit
+#' of the smooth scale (GR may go below it), \code{EXCESS_ABS_MIN} is the smallest
+#' half-range of the excess scale.
+#'
 #' @param num_vec numeric vector
 #' @param scale_type string, \code{"smooth"} for response values or \code{"excess"} for differences
 #' @param normalization_type string with normalization_types to be selected
@@ -1925,21 +1934,25 @@ prep_hm_limits <- function(num_vec,
   checkmate::assert_numeric(num_vec)
   checkmate::assert_choice(scale_type, choices = c("smooth", "excess"))
   checkmate::assert_choice(normalization_type, choices = c("GR", "RV"))
-  checkmate::assert_logical(symmetric)
+  checkmate::assert_flag(symmetric)
+  hm_limits <- .get_setting("HM_LIMITS")
+  smooth_min <- hm_limits$SMOOTH_MIN
+  smooth_max <- hm_limits$SMOOTH_MAX
+  excess_abs_min <- hm_limits$EXCESS_ABS_MIN
 
   vec_range <- range(num_vec, na.rm = TRUE, finite = TRUE)
   min_data <- min(vec_range)
   max_data <- max(vec_range)
 
   max_val <- if (scale_type == "smooth") {
-    if (max_data > 1) {
+    if (max_data > smooth_max) {
       max_data
     } else {
-      1
+      smooth_max
     }
   } else {
-    if (max_data < 0.25) {
-      0.25
+    if (max_data < excess_abs_min) {
+      excess_abs_min
     } else {
       max_data
     }
@@ -1947,13 +1960,13 @@ prep_hm_limits <- function(num_vec,
 
   min_val <- if (scale_type == "smooth") {
     if (normalization_type == "GR") {
-      min(0, min_data)
+      min(smooth_min, min_data)
     } else {
-      0
+      smooth_min
     }
   } else {
-    if (min_data > -0.25) {
-      -0.25
+    if (min_data > -excess_abs_min) {
+      -excess_abs_min
     } else {
       min_data
     }

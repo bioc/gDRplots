@@ -1,3 +1,6 @@
+## gDRplots 1.1.17 - 2026-12-29
+* move the fixed limits and the smooth cap of combo heatmaps to `settings.json`
+
 ## gDRplots 1.1.16 - 2026-12-28
 * add the argument `experiment_type` to the single-agent metric boxplots, labelling the metric as the record does
 
