@@ -1908,7 +1908,7 @@ heatmap_combo_with_isoref_panel_independent <- function(
 #' The fixed bounds come from the \code{HM_LIMITS} entry of \code{settings.json}:
 #' \code{SMOOTH_MAX} is the lowest upper limit and \code{SMOOTH_MIN} the lower limit
 #' of the smooth scale (GR may go below it), \code{EXCESS_ABS_MIN} is the smallest
-#' half-range of the excess scale.
+#' half-range of the excess scale. Input without finite values gives the fixed bounds.
 #'
 #' @param num_vec numeric vector
 #' @param scale_type string, \code{"smooth"} for response values or \code{"excess"} for differences
@@ -1940,9 +1940,15 @@ prep_hm_limits <- function(num_vec,
   smooth_max <- hm_limits$SMOOTH_MAX
   excess_abs_min <- hm_limits$EXCESS_ABS_MIN
 
-  vec_range <- range(num_vec, na.rm = TRUE, finite = TRUE)
-  min_data <- min(vec_range)
-  max_data <- max(vec_range)
+  # no finite value: use the fixed bounds
+  if (any(is.finite(num_vec))) {
+    vec_range <- range(num_vec, na.rm = TRUE, finite = TRUE)
+    min_data <- vec_range[1]
+    max_data <- vec_range[2]
+  } else {
+    min_data <- Inf
+    max_data <- -Inf
+  }
 
   max_val <- if (scale_type == "smooth") {
     if (max_data > smooth_max) {
