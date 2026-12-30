@@ -4,7 +4,7 @@
 \alias{.plot_boxplot_plain}
 \title{Plot plain boxplots of a metric}
 \usage{
-.plot_boxplot_plain(dt, group_var, metric, fill_color, settings, na_rm)
+.plot_boxplot_plain(dt, group_var, metric, fill_color, settings)
 }
 \arguments{
 \item{dt}{data.table with the rows to plot}
@@ -16,8 +16,6 @@
 \item{fill_color}{string with the fill color}
 
 \item{settings}{list from \code{.get_boxplot_settings()}}
-
-\item{na_rm}{logical flag passed to \code{na.rm} of \code{ggplot2::geom_boxplot}}
 }
 \value{
 \code{ggplot} object with the zero line and the boxplots

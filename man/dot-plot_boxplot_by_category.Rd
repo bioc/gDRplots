@@ -10,8 +10,7 @@
   metric,
   col_var,
   fill_colors,
-  settings,
-  na_rm_points
+  settings
 )
 }
 \arguments{
@@ -26,8 +25,6 @@
 \item{fill_colors}{character vector from \code{.get_boxplot_category_colors()}}
 
 \item{settings}{list from \code{.get_boxplot_settings()}}
-
-\item{na_rm_points}{logical flag passed to \code{na.rm} of the legend points}
 }
 \value{
 \code{ggplot} object with the zero line, the legend points and the boxplots

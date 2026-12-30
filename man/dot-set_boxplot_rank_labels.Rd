@@ -4,14 +4,7 @@
 \alias{.set_boxplot_rank_labels}
 \title{Mark the points to label in a metric boxplot by group}
 \usage{
-.set_boxplot_rank_labels(
-  dt,
-  metric,
-  point_var,
-  named_n,
-  named_n_mode,
-  named_n_max
-)
+.set_boxplot_rank_labels(dt, metric, point_var, named_n, named_n_mode)
 }
 \arguments{
 \item{dt}{data.table with the rows to plot}
@@ -23,15 +16,13 @@
 \item{named_n}{number of points to label}
 
 \item{named_n_mode}{string, \code{"top"} or \code{"bottom"}}
-
-\item{named_n_max}{number of rows that can be labeled}
 }
 \value{
 list with \code{dt} (a copy with columns \code{is_labeled} and \code{label})
-  and \code{named_n} (capped at \code{named_n_max})
+  and \code{named_n} (capped at the number of rows with a value)
 }
 \description{
-Mark the points to label in a metric boxplot by group
+Only rows with a value of \code{metric} can be labeled.
 }
 \keyword{internal}
 \keyword{single-agent_plots}
