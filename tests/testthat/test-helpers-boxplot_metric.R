@@ -21,14 +21,14 @@ test_that(".filter_boxplot_data works as expected", {
                                fit_source = c("gDR", "alt", "gDR", "gDR"),
                                value = c(1, 2, 3, 4))
 
-  res <- .filter_boxplot_data(dt, "GR", "gDR")
-  expect_is(res, "data.table")
-  expect_equal(res[["value"]], c(1, 4))
+  res_1 <- .filter_boxplot_data(dt, "GR", "gDR")
+  expect_is(res_1, "data.table")
+  expect_equal(res_1[["value"]], c(1, 4))
   expect_equal(.filter_boxplot_data(dt, "GR", "alt")[["value"]], 2)
 
   # a fit source without rows for the normalization type warns and gives no rows
-  expect_warning(res <- .filter_boxplot_data(dt, "RV", "alt"), "No rows with fit_source 'alt'")
-  expect_equal(NROW(res), 0)
+  expect_warning(res_2 <- .filter_boxplot_data(dt, "RV", "alt"), "No rows with fit_source 'alt'")
+  expect_equal(NROW(res_2), 0)
 
   expect_error(.filter_boxplot_data(as.list(dt), "GR", "gDR"),
                "Assertion on 'dt' failed")
@@ -53,8 +53,8 @@ test_that(".get_boxplot_category_colors works as expected", {
   dt <- data.table::data.table(category = c("b", "a", "b"))
 
   # default palette, named by the categories in the order of the rows
-  res <- .get_boxplot_category_colors(dt, "category", NULL)
-  expect_equal(res, stats::setNames(get_qual_colors(2), c("b", "a")))
+  res_1 <- .get_boxplot_category_colors(dt, "category", NULL)
+  expect_equal(res_1, stats::setNames(get_qual_colors(2), c("b", "a")))
 
   # one color per category: taken as given
   expect_equal(.get_boxplot_category_colors(dt, "category", c("red", "blue")),
@@ -79,15 +79,15 @@ test_that(".plot_boxplot_plain works as expected", {
   dt <- data.table::data.table(group = c("a", "a", "b", "b"), value = c(1, 2, 3, NA))
   settings <- .get_boxplot_settings()
 
-  plt <- .plot_boxplot_plain(dt, "group", "value", "red", settings)
-  expect_is(plt, "gg")
-  expect_equal(get_layer_geoms(plt),
+  plt_1 <- .plot_boxplot_plain(dt, "group", "value", "red", settings)
+  expect_is(plt_1, "gg")
+  expect_equal(get_layer_geoms(plt_1),
                c("GeomHline", "GeomBoxplot"))
-  expect_equal(plt[["layers"]][[1]][["aes_params"]][["colour"]], settings$hline_color)
-  expect_equal(plt[["layers"]][[2]][["aes_params"]][["fill"]], "red")
-  expect_equal(plt[["layers"]][[2]][["aes_params"]][["colour"]], settings$edge_color)
-  expect_true(plt[["layers"]][[2]][["geom_params"]][["na.rm"]])
-  expect_equal(NROW(ggplot2::ggplot_build(plt)[["data"]][[2]]), 2)
+  expect_equal(plt_1[["layers"]][[1]][["aes_params"]][["colour"]], settings$hline_color)
+  expect_equal(plt_1[["layers"]][[2]][["aes_params"]][["fill"]], "red")
+  expect_equal(plt_1[["layers"]][[2]][["aes_params"]][["colour"]], settings$edge_color)
+  expect_true(plt_1[["layers"]][[2]][["geom_params"]][["na.rm"]])
+  expect_equal(NROW(ggplot2::ggplot_build(plt_1)[["data"]][[2]]), 2)
 
   expect_error(.plot_boxplot_plain(dt, "group", "missing_column", "red", settings),
                "Assertion on 'metric' failed")
@@ -106,12 +106,12 @@ test_that(".plot_boxplot_by_category works as expected", {
   settings <- .get_boxplot_settings()
   fill_colors <- c(x = "red", y = "blue")
 
-  plt <- .plot_boxplot_by_category(dt, "group", "value", "category", fill_colors, settings)
-  expect_is(plt, "gg")
-  expect_equal(get_layer_geoms(plt),
+  plt_1 <- .plot_boxplot_by_category(dt, "group", "value", "category", fill_colors, settings)
+  expect_is(plt_1, "gg")
+  expect_equal(get_layer_geoms(plt_1),
                c("GeomHline", "GeomPoint", "GeomBoxplot"))
-  expect_true(plt[["layers"]][[2]][["geom_params"]][["na.rm"]])
-  expect_equal(unique(ggplot2::ggplot_build(plt)[["data"]][[3]][["fill"]]), c("red", "blue"))
+  expect_true(plt_1[["layers"]][[2]][["geom_params"]][["na.rm"]])
+  expect_equal(unique(ggplot2::ggplot_build(plt_1)[["data"]][[3]][["fill"]]), c("red", "blue"))
 
   expect_error(.plot_boxplot_by_category(dt, "group", "value", "missing_column", fill_colors, settings),
                "Assertion on 'col_var' failed")
@@ -123,12 +123,12 @@ test_that(".plot_boxplot_by_group works as expected", {
   dt <- data.table::data.table(group = c("a", "a", "b", "b"), value = c(1, 2, 3, 4))
   settings <- .get_boxplot_settings()
 
-  plt <- .plot_boxplot_by_group(dt, "group", "value", c(a = "red", b = "blue"), settings)
-  expect_is(plt, "gg")
-  expect_equal(get_layer_geoms(plt),
+  plt_1 <- .plot_boxplot_by_group(dt, "group", "value", c(a = "red", b = "blue"), settings)
+  expect_is(plt_1, "gg")
+  expect_equal(get_layer_geoms(plt_1),
                c("GeomHline", "GeomBoxplot"))
-  expect_equal(ggplot2::ggplot_build(plt)[["data"]][[2]][["fill"]], c("red", "blue"))
-  expect_false(plt[["layers"]][[2]][["show.legend"]])
+  expect_equal(ggplot2::ggplot_build(plt_1)[["data"]][[2]][["fill"]], c("red", "blue"))
+  expect_false(plt_1[["layers"]][[2]][["show.legend"]])
 
   expect_error(.plot_boxplot_by_group(dt, "missing_column", "value", c(a = "red"), settings),
                "Assertion on 'group_var' failed")
@@ -139,29 +139,29 @@ test_that(".add_boxplot_points works as expected", {
                                value = c(1, 2, 3, 4),
                                point = c("p1", "p2", "p1", "p2"))
   settings <- .get_boxplot_settings()
-  plt <- .plot_boxplot_plain(dt, "group", "value", "red", settings)
+  plt_1 <- .plot_boxplot_plain(dt, "group", "value", "red", settings)
 
   # default: points in the color of the settings
-  res <- .add_boxplot_points(plt, dt, "point", FALSE, settings)
-  expect_length(res[["layers"]], 3)
-  expect_equal(class(res[["layers"]][[3]][["geom"]])[1], "GeomPoint")
-  expect_equal(res[["layers"]][[3]][["aes_params"]][["colour"]], settings$jitter_points_color)
+  plt_2 <- .add_boxplot_points(plt_1, dt, "point", FALSE, settings)
+  expect_length(plt_2[["layers"]], 3)
+  expect_equal(class(plt_2[["layers"]][[3]][["geom"]])[1], "GeomPoint")
+  expect_equal(plt_2[["layers"]][[3]][["aes_params"]][["colour"]], settings$jitter_points_color)
 
   # colored points: one color per value of point_var
-  res <- .add_boxplot_points(plt, dt, "point", TRUE, settings)
-  expect_equal(unique(ggplot2::ggplot_build(res)[["data"]][[3]][["colour"]]), get_qual_colors(2))
+  plt_3 <- .add_boxplot_points(plt_1, dt, "point", TRUE, settings)
+  expect_equal(unique(ggplot2::ggplot_build(plt_3)[["data"]][[3]][["colour"]]), get_qual_colors(2))
 
   # 10 or more values of point_var: points in the color of the settings
   dt_10 <- data.table::data.table(group = rep(c("a", "b"), 5), value = seq_len(10), point = paste0("p", seq_len(10)))
-  plt_10 <- .plot_boxplot_plain(dt_10, "group", "value", "red", settings)
-  res <- .add_boxplot_points(plt_10, dt_10, "point", TRUE, settings)
-  expect_equal(res[["layers"]][[3]][["aes_params"]][["colour"]], settings$jitter_points_color)
+  plt_4 <- .plot_boxplot_plain(dt_10, "group", "value", "red", settings)
+  plt_5 <- .add_boxplot_points(plt_4, dt_10, "point", TRUE, settings)
+  expect_equal(plt_5[["layers"]][[3]][["aes_params"]][["colour"]], settings$jitter_points_color)
 
   expect_error(.add_boxplot_points("not a plot", dt, "point", FALSE, settings),
                "Assertion on 'plt' failed")
-  expect_error(.add_boxplot_points(plt, dt, "missing_column", FALSE, settings),
+  expect_error(.add_boxplot_points(plt_1, dt, "missing_column", FALSE, settings),
                "Assertion on 'point_var' failed")
-  expect_error(.add_boxplot_points(plt, dt, "point", "yes", settings),
+  expect_error(.add_boxplot_points(plt_1, dt, "point", "yes", settings),
                "Assertion on 'colored_pts_flag' failed")
 })
 
@@ -169,16 +169,16 @@ test_that(".resolve_boxplot_groups works as expected", {
   dt <- data.table::data.table(group = c("b", "a", "b", "c", "a"), value = c(1, 2, 3, 4, 5))
 
   # all groups, sorted
-  res <- .resolve_boxplot_groups(dt, "group", NULL)
-  expect_equal(res$group_names, c("a", "b", "c"))
-  expect_null(res$group_names_requested)
-  expect_equal(NROW(res$dt), NROW(dt))
+  res_1 <- .resolve_boxplot_groups(dt, "group", NULL)
+  expect_equal(res_1$group_names, c("a", "b", "c"))
+  expect_null(res_1$group_names_requested)
+  expect_equal(NROW(res_1$dt), NROW(dt))
 
   # requested groups that are in the rows, sorted; the request is kept as given
-  res <- .resolve_boxplot_groups(dt, "group", c("b", "a", "b", "x"))
-  expect_equal(res$group_names, c("a", "b"))
-  expect_equal(res$group_names_requested, c("b", "a", "x"))
-  expect_equal(sort(unique(res$dt[["group"]])), c("a", "b"))
+  res_2 <- .resolve_boxplot_groups(dt, "group", c("b", "a", "b", "x"))
+  expect_equal(res_2$group_names, c("a", "b"))
+  expect_equal(res_2$group_names_requested, c("b", "a", "x"))
+  expect_equal(sort(unique(res_2$dt[["group"]])), c("a", "b"))
 
   # one group
   expect_warning(.resolve_boxplot_groups(dt, "group", "a"),
@@ -203,30 +203,31 @@ test_that(".get_boxplot_caption works as expected", {
 
 test_that(".set_boxplot_rank_labels works as expected", {
   get_dt <- function() {
-    data.table::data.table(value = c(3, 1, 2, NA), point = c("p3", "p1", "p2", "p_na"))
+    data.table::data.table(value = c(3, 1, 2, NA),
+                           point = c("p3", "p1", "p2", "p_na"))
   }
 
-  res <- .set_boxplot_rank_labels(get_dt(), "value", "point", named_n = 2, named_n_mode = "top")
-  expect_equal(res$named_n, 2)
-  expect_setequal(res$dt[is_labeled == TRUE][["label"]], c("p3", "p2"))
-  expect_true(all(res$dt[is_labeled == FALSE][["label"]] == ""))
+  res_1 <- .set_boxplot_rank_labels(get_dt(), "value", "point", named_n = 2, named_n_mode = "top")
+  expect_equal(res_1$named_n, 2)
+  expect_setequal(res_1$dt[is_labeled == TRUE][["label"]], c("p3", "p2"))
+  expect_true(all(res_1$dt[is_labeled == FALSE][["label"]] == ""))
 
-  res <- .set_boxplot_rank_labels(get_dt(), "value", "point", named_n = 2, named_n_mode = "bottom")
-  expect_setequal(res$dt[is_labeled == TRUE][["label"]], c("p1", "p2"))
+  res_2 <- .set_boxplot_rank_labels(get_dt(), "value", "point", named_n = 2, named_n_mode = "bottom")
+  expect_setequal(res_2$dt[is_labeled == TRUE][["label"]], c("p1", "p2"))
 
   # named_n capped at the number of rows with a value
-  res <- .set_boxplot_rank_labels(get_dt(), "value", "point", named_n = 10, named_n_mode = "top")
-  expect_equal(res$named_n, 3)
-  expect_equal(sum(res$dt[["is_labeled"]]), 3)
+  res_3 <- .set_boxplot_rank_labels(get_dt(), "value", "point", named_n = 10, named_n_mode = "top")
+  expect_equal(res_3$named_n, 3)
+  expect_equal(sum(res_3$dt[["is_labeled"]]), 3)
 
   # no labels for named_n = 0
-  res <- .set_boxplot_rank_labels(get_dt(), "value", "point", named_n = 0, named_n_mode = "top")
-  expect_equal(res$named_n, 0)
-  expect_false(any(res$dt[["is_labeled"]]))
+  res_4 <- .set_boxplot_rank_labels(get_dt(), "value", "point", named_n = 0, named_n_mode = "top")
+  expect_equal(res_4$named_n, 0)
+  expect_false(any(res_4$dt[["is_labeled"]]))
 
   # the input table is not changed
   dt <- get_dt()
-  res <- .set_boxplot_rank_labels(dt, "value", "point", named_n = 2, named_n_mode = "top")
+  res_5 <- .set_boxplot_rank_labels(dt, "value", "point", named_n = 2, named_n_mode = "top")
   expect_equal(dt, get_dt())
 
   expect_error(.set_boxplot_rank_labels(get_dt(), "missing_column", "point", 2, "top"),
@@ -247,37 +248,94 @@ test_that(".add_boxplot_rank_layers works as expected", {
                                is_labeled = c(TRUE, FALSE, TRUE, FALSE),
                                label = c("p1", "", "p3", ""))
   settings <- .get_boxplot_settings()
-  plt <- .plot_boxplot_plain(dt, "group", "value", "red", settings)
+  plt_1 <- .plot_boxplot_plain(dt, "group", "value", "red", settings)
 
-  res <- .add_boxplot_rank_layers(plt, dt, "group", "value", named_n = 2, settings)
-  expect_equal(get_layer_geoms(res),
+  plt_2 <- .add_boxplot_rank_layers(plt_1, dt, "group", "value", named_n = 2, settings)
+  expect_equal(get_layer_geoms(plt_2),
                c("GeomHline", "GeomBoxplot", "GeomTextRepel", "GeomPoint"))
-  built <- ggplot2::ggplot_build(res)
+  built <- ggplot2::ggplot_build(plt_2)
   expect_equal(built[["data"]][[4]][["colour"]][dt[["is_labeled"]]], c("red", "red"))
   expect_equal(unique(built[["data"]][[4]][["colour"]][!dt[["is_labeled"]]]), settings$jitter_points_color)
 
   # no labels for named_n = 0
-  res <- .add_boxplot_rank_layers(plt, dt, "group", "value", named_n = 0, settings)
-  expect_equal(get_layer_geoms(res),
+  plt_3 <- .add_boxplot_rank_layers(plt_1, dt, "group", "value", named_n = 0, settings)
+  expect_equal(get_layer_geoms(plt_3),
                c("GeomHline", "GeomBoxplot", "GeomPoint"))
 
   expect_error(.add_boxplot_rank_layers("not a plot", dt, "group", "value", 2, settings),
                "Assertion on 'plt' failed")
-  expect_error(.add_boxplot_rank_layers(plt, dt, "group", "missing_column", 2, settings),
+  expect_error(.add_boxplot_rank_layers(plt_1, dt, "group", "missing_column", 2, settings),
                "Assertion on 'metric' failed")
-  expect_error(.add_boxplot_rank_layers(plt, dt, "group", "value", -1, settings),
+  expect_error(.add_boxplot_rank_layers(plt_1, dt, "group", "value", -1, settings),
                "Assertion on 'named_n' failed")
 })
 
 test_that(".add_boxplot_theme works as expected", {
-  plt <- .add_boxplot_theme(ggplot2::ggplot())
+  plt_1 <- .add_boxplot_theme(ggplot2::ggplot())
 
-  expect_is(plt, "gg")
-  expect_equal(plt[["theme"]][["axis.text.x"]][["angle"]], 90)
-  expect_equal(plt[["theme"]][["axis.text.x"]][["size"]], 8)
-  expect_equal(plt[["theme"]][["axis.text.y"]][["size"]], 8)
-  expect_equal(plt[["theme"]][["plot.title"]][["size"]], 10)
-  expect_is(plt[["theme"]][["panel.grid.minor"]], "element_blank")
+  expect_is(plt_1, "gg")
+  expect_equal(plt_1[["theme"]][["axis.text.x"]][["angle"]], 90)
+  expect_equal(plt_1[["theme"]][["axis.text.x"]][["size"]], 8)
+  expect_equal(plt_1[["theme"]][["axis.text.y"]][["size"]], 8)
+  expect_equal(plt_1[["theme"]][["plot.title"]][["size"]], 10)
+  expect_is(plt_1[["theme"]][["panel.grid.minor"]], "element_blank")
 
   expect_error(.add_boxplot_theme("not a plot"), "Assertion on 'plt' failed")
+})
+
+test_that(".plot_boxplot_metric_by_grp works as expected", {
+  dt <- data.table::data.table(group = c("a", "a", "b", "b", "c"),
+                               point = c("p1", "p2", "p3", "p4", "p5"),
+                               xc50 = c(0.01, 0.1, 1, Inf, 10),
+                               score = c(0.1, 0.2, 0.3, 0.4, NA))
+
+  # xc50 in log10, infinite values kept by default
+  plt_1 <- .plot_boxplot_metric_by_grp(dt, "group", NULL, "xc50", "point",
+                                     named_n = 2, named_n_mode = "bottom", grouped_flag = FALSE,
+                                     colors_vec = NULL, normalization_type = "GR",
+                                     selection_label = "drug_001")
+  expect_is(plt_1, "gg")
+  expect_equal(get_layer_geoms(plt_1), c("GeomHline", "GeomBoxplot", "GeomTextRepel", "GeomPoint"))
+  expect_equal(plt_1[["labels"]][["title"]], sprintf("%s for drug_001 by group", get_hm_title("xc50", "GR")))
+  expect_equal(plt_1[["labels"]][["y"]], get_hm_title("xc50", "GR"))
+  expect_null(plt_1[["labels"]][["caption"]])
+  expect_true(Inf %in% plt_1[["data"]][["xc50"]])
+  expect_equal(sort(plt_1[["data"]][is.finite(xc50)][["xc50"]]), log10(c(0.01, 0.1, 1, 10)))
+  expect_setequal(plt_1[["data"]][is_labeled == TRUE][["label"]], c("p1", "p2"))
+
+  # with_inf = FALSE: infinite values are NA
+  plt_2 <- .plot_boxplot_metric_by_grp(dt, "group", NULL, "xc50", "point",
+                                     named_n = 2, named_n_mode = "top", grouped_flag = FALSE,
+                                     colors_vec = NULL, normalization_type = "GR",
+                                     selection_label = "drug_001", with_inf = FALSE)
+  expect_false(any(is.infinite(plt_2[["data"]][["xc50"]])))
+  expect_setequal(plt_2[["data"]][is_labeled == TRUE][["label"]], c("p5", "p3"))
+
+  # other metric: no log10; requested groups and colors by group
+  plt_3 <- .plot_boxplot_metric_by_grp(dt, "group", c("a", "b"), "score", "point",
+                                     named_n = 0, named_n_mode = "top", grouped_flag = TRUE,
+                                     colors_vec = c("red", "blue"), normalization_type = "GR",
+                                     selection_label = "cellline_AA")
+  expect_equal(get_layer_geoms(plt_3), c("GeomHline", "GeomBoxplot", "GeomPoint"))
+  expect_equal(sort(plt_3[["data"]][["score"]]), c(0.1, 0.2, 0.3, 0.4))
+  expect_equal(levels(plt_3[["data"]][["group"]]), c("a", "b"))
+  expect_equal(ggplot2::ggplot_build(plt_3)[["data"]][[2]][["fill"]], c("red", "blue"))
+
+  # all values NA: caption
+  dt_na <- data.table::copy(dt)[, score := NA_real_]
+  plt_4 <- .plot_boxplot_metric_by_grp(dt_na, "group", NULL, "score", "point",
+                                     named_n = 2, named_n_mode = "top", grouped_flag = FALSE,
+                                     colors_vec = NULL, normalization_type = "GR",
+                                     selection_label = "cellline_AA")
+  expect_equal(plt_4[["labels"]][["caption"]], "All values for selected metric are NAs.")
+
+  expect_error(.plot_boxplot_metric_by_grp(dt, "group", NULL, "missing_column", "point", 2, "top", FALSE,
+                                           NULL, "GR", "drug_001"),
+               "Assertion on 'metric' failed")
+  expect_error(.plot_boxplot_metric_by_grp(dt, "group", NULL, "xc50", "point", 2, "top", FALSE,
+                                           NULL, "GR", c("a", "b")),
+               "Assertion on 'selection_label' failed")
+  expect_error(.plot_boxplot_metric_by_grp(dt, "group", NULL, "xc50", "point", 2, "top", FALSE,
+                                           NULL, "GR", "drug_001", with_inf = "yes"),
+               "Assertion on 'with_inf' failed")
 })
