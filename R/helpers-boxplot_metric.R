@@ -396,3 +396,123 @@
                    plot.title = ggplot2::element_text(size = 10),
                    panel.grid.minor = ggplot2::element_blank())
 }
+
+#' Plot boxplots of a metric by group for one selection
+#'
+#' Prepares the rows of one selection and draws its boxplots with labeled points.
+#'
+#' @param dt data.table with the rows of the selection and the columns \code{group_var},
+#'   \code{point_var} and \code{metric}
+#' @param group_var string name of the group column
+#' @param group_names character vector with the requested groups, or \code{NULL} for all
+#' @param metric string name of the metric column; \code{"xc50"} is shown in log10
+#' @param point_var string name of the column used as label
+#' @param named_n number of points to label
+#' @param named_n_mode string, \code{"top"} or \code{"bottom"}
+#' @param grouped_flag logical flag to color the boxes by group
+#' @param colors_vec character vector of colors, or \code{NULL}
+#' @param normalization_type string with the resolved normalization type
+#' @param selection_label string with the selection shown in the title
+#' @param with_inf logical flag to keep infinite values; \code{FALSE} sets them to \code{NA}
+#'
+#' @return \code{ggplot} object with the boxplots, the labels and the points
+#'
+#' @examples
+#' \donttest{
+#' mae <- gDRutils::get_synthetic_data("combo_matrix")
+#' se <- mae[[gDRutils::get_supported_experiments("sa")]]
+#' dt_metrics <- gDRutils::convert_se_assay_to_dt(se, "Metrics")
+#' dt <- dt_metrics[normalization_type == "GR" & DrugName == "drug_001",
+#'                  c("Tissue", "CellLineName", "xc50"), with = FALSE]
+#'
+#' gDRplots:::.plot_boxplot_metric_by_grp(dt,
+#'                                        group_var = "Tissue",
+#'                                        group_names = NULL,
+#'                                        metric = "xc50",
+#'                                        point_var = "CellLineName",
+#'                                        named_n = 3,
+#'                                        named_n_mode = "bottom",
+#'                                        grouped_flag = FALSE,
+#'                                        colors_vec = NULL,
+#'                                        normalization_type = "GR",
+#'                                        selection_label = "drug_001")
+#' }
+#'
+#' @keywords single-agent_plots
+#' @keywords internal
+.plot_boxplot_metric_by_grp <- function(dt,
+                                        group_var,
+                                        group_names,
+                                        metric,
+                                        point_var,
+                                        named_n,
+                                        named_n_mode,
+                                        grouped_flag,
+                                        colors_vec,
+                                        normalization_type,
+                                        selection_label,
+                                        with_inf = TRUE) {
+  checkmate::assert_data_table(dt)
+  checkmate::assert_choice(group_var, choices = names(dt))
+  checkmate::assert_character(group_names, null.ok = TRUE)
+  checkmate::assert_choice(metric, choices = names(dt))
+  checkmate::assert_choice(point_var, choices = names(dt))
+  checkmate::assert_number(named_n, lower = 0)
+  checkmate::assert_choice(named_n_mode, choices = c("top", "bottom"))
+  checkmate::assert_flag(grouped_flag)
+  checkmate::assert_character(colors_vec, null.ok = TRUE)
+  checkmate::assert_string(normalization_type)
+  checkmate::assert_string(selection_label)
+  checkmate::assert_flag(with_inf)
+
+  settings <- .get_boxplot_settings()
+
+  groups <- .resolve_boxplot_groups(dt, group_var, group_names)
+  dt <- groups$dt
+  group_names <- groups$group_names
+
+  # log10 for xc50
+  if (metric == "xc50") {
+    dt[, (metric) := log10(get(metric))]
+  }
+
+  caption_info <- .get_boxplot_caption(dt[[metric]])
+
+  # NA is not shown on the boxplots
+  if (!with_inf) {
+    dt[is.infinite(get(metric)), (metric) := NA]
+  }
+
+  ranked <- .set_boxplot_rank_labels(dt, metric, point_var, named_n, named_n_mode)
+  dt <- ranked$dt
+
+  plt_title <- sprintf("%s for %s by %s",
+                       gDRplots::get_hm_title(metric, normalization_type),
+                       selection_label,
+                       group_var)
+
+  dt_lbl <- data.table::copy(dt)[!is.na(get(metric)), ]
+  data.table::setorderv(dt, group_var)
+  dt[[group_var]] <- factor(dt[[group_var]], levels = group_names)
+
+  if (grouped_flag) {
+    fill_colors <- .resolve_group_colors(group_names_requested = groups$group_names_requested,
+                                         group_names = group_names,
+                                         colors_vec = colors_vec)
+    plt <- .plot_boxplot_by_group(dt, group_var, metric, fill_colors, settings)
+  } else {
+    fill_color <- .get_boxplot_fill_color(colors_vec, settings$boxplot_fill)
+    plt <- .plot_boxplot_plain(dt, group_var, metric, fill_color, settings)
+  }
+
+  plt <- .add_boxplot_rank_layers(plt, dt_lbl, group_var, metric, ranked$named_n, settings)
+
+  plt <- plt +
+    ggplot2::labs(title = plt_title,
+                  y = get_hm_title(metric, normalization_type),
+                  x = "",
+                  caption = caption_info)
+  plt <- .add_boxplot_theme(plt)
+
+  return(plt)
+}

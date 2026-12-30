@@ -429,7 +429,6 @@ plot_boxplot_metric_sa_by_grp <- function(
   checkmate::assert_flag(grouped_flag)
   checkmate::assert_character(colors_vec, null.ok = TRUE)
   checkmate::assert_flag(with_inf)
-  settings <- .get_boxplot_settings()
 
   dt_met <- .filter_boxplot_data(dt_metrics, normalization_type, fit_source)
   # filter by selection
@@ -437,53 +436,20 @@ plot_boxplot_metric_sa_by_grp <- function(
   # select min required data for plotting
   dt_met <- dt_met[, c(group_var, point_var, metric), with = FALSE]
 
-  # update group (it depends on user choice for `group_names` and `selection_name`)
-  groups <- .resolve_boxplot_groups(dt_met, group_var, group_names)
-  dt_met <- groups$dt
-  group_names <- groups$group_names
-
-  # log10 for xc50
-  if (metric == "xc50") {
-    dt_met[, (metric) := log10(get(metric))]
-  }
-
-  caption_info <- .get_boxplot_caption(dt_met[[metric]])
-
-  # handle -Inf (NA will be not shown on boxplots when with_inf = FALSE)
-  if (!with_inf) {
-    dt_met[is.infinite(get(metric)), (metric) := NA]
-  }
-
-  # coloring points by rank
-  ranked <- .set_boxplot_rank_labels(dt_met, metric, point_var, named_n, named_n_mode)
-  dt_met <- ranked$dt
-
-  # plot
-  plt_title <- sprintf("%s for %s by %s",
-                       gDRplots::get_hm_title(metric, normalization_type), selection_name, group_var)
-
-  dt_met_lbl <- data.table::copy(dt_met)[!is.na(get(metric)), ]
-  data.table::setorderv(dt_met, group_var)
-  dt_met[[group_var]] <- factor(dt_met[[group_var]], levels = group_names)
-
-  if (grouped_flag) {
-    fill_colors <- .resolve_group_colors(group_names_requested = groups$group_names_requested,
-                                         group_names = group_names,
-                                         colors_vec = colors_vec)
-    plt <- .plot_boxplot_by_group(dt_met, group_var, metric, fill_colors, settings)
-  } else {
-    fill_color <- .get_boxplot_fill_color(colors_vec, settings$boxplot_fill)
-    plt <- .plot_boxplot_plain(dt_met, group_var, metric, fill_color, settings)
-  }
-
-  plt <- .add_boxplot_rank_layers(plt, dt_met_lbl, group_var, metric, ranked$named_n, settings)
-
-  plt <- plt +
-    ggplot2::labs(title = plt_title,
-                  y = get_hm_title(metric, normalization_type),
-                  x = "",
-                  caption = caption_info)
-  plt <- .add_boxplot_theme(plt)
+  plt <- .plot_boxplot_metric_by_grp(
+    dt = dt_met,
+    group_var = group_var,
+    group_names = group_names,
+    metric = metric,
+    point_var = point_var,
+    named_n = named_n,
+    named_n_mode = named_n_mode,
+    grouped_flag = grouped_flag,
+    colors_vec = colors_vec,
+    normalization_type = normalization_type,
+    selection_label = selection_name,
+    with_inf = with_inf
+  )
 
   return(plt)
 }
@@ -879,7 +845,6 @@ plot_boxplot_metric_combo_by_grp <- function(
   checkmate::assert_choice(named_n_mode, choices = c("top", "bottom"))
   checkmate::assert_flag(grouped_flag)
   checkmate::assert_character(colors_vec, null.ok = TRUE)
-  settings <- .get_boxplot_settings()
 
   dt_sco <- .filter_boxplot_data(dt_scores, normalization_type, fit_source)
   # filter by selection
@@ -895,45 +860,19 @@ plot_boxplot_metric_combo_by_grp <- function(
   # select min required data for plotting
   dt_sco <- dt_sco[, c(group_var, point_var, metric), with = FALSE]
 
-  # update group (it depends on user choice for `group_names` and `selection_name`)
-  groups <- .resolve_boxplot_groups(dt_sco, group_var, group_names)
-  dt_sco <- groups$dt
-  group_names <- groups$group_names
-
-  caption_info <- .get_boxplot_caption(dt_sco[[metric]])
-
-  # coloring points by rank
-  ranked <- .set_boxplot_rank_labels(dt_sco, metric, point_var, named_n, named_n_mode)
-  dt_sco <- ranked$dt
-
-  # plot
-  plt_title <- sprintf("%s for %s by %s",
-                       gDRplots::get_hm_title(metric, normalization_type),
-                       paste(selection_name, collapse = " x "),
-                       group_var)
-
-  dt_sco_lbl <- data.table::copy(dt_sco)[!is.na(get(metric)), ]
-  data.table::setorderv(dt_sco, group_var)
-  dt_sco[[group_var]] <- factor(dt_sco[[group_var]], levels = group_names)
-
-  if (grouped_flag) {
-    fill_colors <- .resolve_group_colors(group_names_requested = groups$group_names_requested,
-                                         group_names = group_names,
-                                         colors_vec = colors_vec)
-    plt <- .plot_boxplot_by_group(dt_sco, group_var, metric, fill_colors, settings)
-  } else {
-    fill_color <- .get_boxplot_fill_color(colors_vec, settings$boxplot_fill)
-    plt <- .plot_boxplot_plain(dt_sco, group_var, metric, fill_color, settings)
-  }
-
-  plt <- .add_boxplot_rank_layers(plt, dt_sco_lbl, group_var, metric, ranked$named_n, settings)
-
-  plt <- plt +
-    ggplot2::labs(title = plt_title,
-                  y = get_hm_title(metric, normalization_type),
-                  x = "",
-                  caption = caption_info)
-  plt <- .add_boxplot_theme(plt)
+  plt <- .plot_boxplot_metric_by_grp(
+    dt = dt_sco,
+    group_var = group_var,
+    group_names = group_names,
+    metric = metric,
+    point_var = point_var,
+    named_n = named_n,
+    named_n_mode = named_n_mode,
+    grouped_flag = grouped_flag,
+    colors_vec = colors_vec,
+    normalization_type = normalization_type,
+    selection_label = paste(selection_name, collapse = " x ")
+  )
 
   return(plt)
 }
