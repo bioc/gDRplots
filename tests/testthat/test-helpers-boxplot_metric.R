@@ -30,7 +30,7 @@ test_that(".filter_boxplot_data works as expected", {
   expect_warning(res <- .filter_boxplot_data(dt, "RV", "alt"), "No rows with fit_source 'alt'")
   expect_equal(NROW(res), 0)
 
-  expect_error(.filter_boxplot_data(as.data.frame(dt), "GR", "gDR"),
+  expect_error(.filter_boxplot_data(as.list(dt), "GR", "gDR"),
                "Assertion on 'dt' failed")
   expect_error(.filter_boxplot_data(dt, c("GR", "RV"), "gDR"),
                "Assertion on 'normalization_type' failed")
@@ -79,7 +79,7 @@ test_that(".plot_boxplot_plain works as expected", {
   dt <- data.table::data.table(group = c("a", "a", "b", "b"), value = c(1, 2, 3, NA))
   settings <- .get_boxplot_settings()
 
-  plt <- .plot_boxplot_plain(dt, "group", "value", "red", settings, na_rm = TRUE)
+  plt <- .plot_boxplot_plain(dt, "group", "value", "red", settings)
   expect_is(plt, "gg")
   expect_equal(get_layer_geoms(plt),
                c("GeomHline", "GeomBoxplot"))
@@ -87,20 +87,16 @@ test_that(".plot_boxplot_plain works as expected", {
   expect_equal(plt[["layers"]][[2]][["aes_params"]][["fill"]], "red")
   expect_equal(plt[["layers"]][[2]][["aes_params"]][["colour"]], settings$edge_color)
   expect_true(plt[["layers"]][[2]][["geom_params"]][["na.rm"]])
-  expect_false(.plot_boxplot_plain(dt, "group", "value", "red", settings,
-                                   na_rm = FALSE)[["layers"]][[2]][["geom_params"]][["na.rm"]])
   expect_equal(NROW(ggplot2::ggplot_build(plt)[["data"]][[2]]), 2)
 
-  expect_error(.plot_boxplot_plain(dt, "group", "missing_column", "red", settings, na_rm = TRUE),
+  expect_error(.plot_boxplot_plain(dt, "group", "missing_column", "red", settings),
                "Assertion on 'metric' failed")
-  expect_error(.plot_boxplot_plain(dt, c("group", "value"), "value", "red", settings, na_rm = TRUE),
+  expect_error(.plot_boxplot_plain(dt, c("group", "value"), "value", "red", settings),
                "Assertion on 'group_var' failed")
-  expect_error(.plot_boxplot_plain(dt, "group", "value", c("red", "blue"), settings, na_rm = TRUE),
+  expect_error(.plot_boxplot_plain(dt, "group", "value", c("red", "blue"), settings),
                "Assertion on 'fill_color' failed")
-  expect_error(.plot_boxplot_plain(dt, "group", "value", "red", list(1), na_rm = TRUE),
+  expect_error(.plot_boxplot_plain(dt, "group", "value", "red", list(1)),
                "Assertion on 'settings' failed")
-  expect_error(.plot_boxplot_plain(dt, "group", "value", "red", settings, na_rm = "yes"),
-               "Assertion on 'na_rm' failed")
 })
 
 test_that(".plot_boxplot_by_category works as expected", {
@@ -110,21 +106,16 @@ test_that(".plot_boxplot_by_category works as expected", {
   settings <- .get_boxplot_settings()
   fill_colors <- c(x = "red", y = "blue")
 
-  plt <- .plot_boxplot_by_category(dt, "group", "value", "category", fill_colors, settings,
-                                   na_rm_points = TRUE)
+  plt <- .plot_boxplot_by_category(dt, "group", "value", "category", fill_colors, settings)
   expect_is(plt, "gg")
   expect_equal(get_layer_geoms(plt),
                c("GeomHline", "GeomPoint", "GeomBoxplot"))
   expect_true(plt[["layers"]][[2]][["geom_params"]][["na.rm"]])
   expect_equal(unique(ggplot2::ggplot_build(plt)[["data"]][[3]][["fill"]]), c("red", "blue"))
-  expect_false(.plot_boxplot_by_category(dt, "group", "value", "category", fill_colors, settings,
-                                         na_rm_points = FALSE)[["layers"]][[2]][["geom_params"]][["na.rm"]])
 
-  expect_error(.plot_boxplot_by_category(dt, "group", "value", "missing_column", fill_colors, settings,
-                                         na_rm_points = TRUE),
+  expect_error(.plot_boxplot_by_category(dt, "group", "value", "missing_column", fill_colors, settings),
                "Assertion on 'col_var' failed")
-  expect_error(.plot_boxplot_by_category(dt, "group", "value", "category", seq_len(2), settings,
-                                         na_rm_points = TRUE),
+  expect_error(.plot_boxplot_by_category(dt, "group", "value", "category", seq_len(2), settings),
                "Assertion on 'fill_colors' failed")
 })
 
@@ -148,7 +139,7 @@ test_that(".add_boxplot_points works as expected", {
                                value = c(1, 2, 3, 4),
                                point = c("p1", "p2", "p1", "p2"))
   settings <- .get_boxplot_settings()
-  plt <- .plot_boxplot_plain(dt, "group", "value", "red", settings, na_rm = TRUE)
+  plt <- .plot_boxplot_plain(dt, "group", "value", "red", settings)
 
   # default: points in the color of the settings
   res <- .add_boxplot_points(plt, dt, "point", FALSE, settings)
@@ -162,7 +153,7 @@ test_that(".add_boxplot_points works as expected", {
 
   # 10 or more values of point_var: points in the color of the settings
   dt_10 <- data.table::data.table(group = rep(c("a", "b"), 5), value = seq_len(10), point = paste0("p", seq_len(10)))
-  plt_10 <- .plot_boxplot_plain(dt_10, "group", "value", "red", settings, na_rm = TRUE)
+  plt_10 <- .plot_boxplot_plain(dt_10, "group", "value", "red", settings)
   res <- .add_boxplot_points(plt_10, dt_10, "point", TRUE, settings)
   expect_equal(res[["layers"]][[3]][["aes_params"]][["colour"]], settings$jitter_points_color)
 
@@ -202,46 +193,52 @@ test_that(".resolve_boxplot_groups works as expected", {
                "Assertion on 'group_names' failed")
 })
 
+test_that(".get_boxplot_caption works as expected", {
+  expect_equal(.get_boxplot_caption(c(NA_real_, NA_real_)), "All values for selected metric are NAs.")
+  expect_equal(.get_boxplot_caption(c(Inf, -Inf)), "All values for selected metric are infinite.")
+  expect_null(.get_boxplot_caption(c(1, NA, Inf)))
+
+  expect_error(.get_boxplot_caption(c("a", "b")), "Assertion on 'values' failed")
+})
+
 test_that(".set_boxplot_rank_labels works as expected", {
   get_dt <- function() {
     data.table::data.table(value = c(3, 1, 2, NA), point = c("p3", "p1", "p2", "p_na"))
   }
 
-  res <- .set_boxplot_rank_labels(get_dt(), "value", "point", named_n = 2, named_n_mode = "top", named_n_max = 3)
+  res <- .set_boxplot_rank_labels(get_dt(), "value", "point", named_n = 2, named_n_mode = "top")
   expect_equal(res$named_n, 2)
   expect_setequal(res$dt[is_labeled == TRUE][["label"]], c("p3", "p2"))
   expect_true(all(res$dt[is_labeled == FALSE][["label"]] == ""))
 
-  res <- .set_boxplot_rank_labels(get_dt(), "value", "point", named_n = 2, named_n_mode = "bottom", named_n_max = 3)
+  res <- .set_boxplot_rank_labels(get_dt(), "value", "point", named_n = 2, named_n_mode = "bottom")
   expect_setequal(res$dt[is_labeled == TRUE][["label"]], c("p1", "p2"))
 
-  # named_n capped at named_n_max
-  res <- .set_boxplot_rank_labels(get_dt(), "value", "point", named_n = 10, named_n_mode = "top", named_n_max = 3)
+  # named_n capped at the number of rows with a value
+  res <- .set_boxplot_rank_labels(get_dt(), "value", "point", named_n = 10, named_n_mode = "top")
   expect_equal(res$named_n, 3)
   expect_equal(sum(res$dt[["is_labeled"]]), 3)
 
   # no labels for named_n = 0
-  res <- .set_boxplot_rank_labels(get_dt(), "value", "point", named_n = 0, named_n_mode = "top", named_n_max = 3)
+  res <- .set_boxplot_rank_labels(get_dt(), "value", "point", named_n = 0, named_n_mode = "top")
   expect_equal(res$named_n, 0)
   expect_false(any(res$dt[["is_labeled"]]))
 
   # the input table is not changed
   dt <- get_dt()
-  res <- .set_boxplot_rank_labels(dt, "value", "point", named_n = 2, named_n_mode = "top", named_n_max = 3)
+  res <- .set_boxplot_rank_labels(dt, "value", "point", named_n = 2, named_n_mode = "top")
   expect_equal(dt, get_dt())
 
-  expect_error(.set_boxplot_rank_labels(get_dt(), "missing_column", "point", 2, "top", 3),
+  expect_error(.set_boxplot_rank_labels(get_dt(), "missing_column", "point", 2, "top"),
                "Assertion on 'metric' failed")
-  expect_error(.set_boxplot_rank_labels(get_dt(), c("value", "point"), "point", 2, "top", 3),
+  expect_error(.set_boxplot_rank_labels(get_dt(), c("value", "point"), "point", 2, "top"),
                "Assertion on 'metric' failed")
-  expect_error(.set_boxplot_rank_labels(get_dt(), "value", c("point", "value"), 2, "top", 3),
+  expect_error(.set_boxplot_rank_labels(get_dt(), "value", c("point", "value"), 2, "top"),
                "Assertion on 'point_var' failed")
-  expect_error(.set_boxplot_rank_labels(get_dt(), "value", "point", -1, "top", 3),
+  expect_error(.set_boxplot_rank_labels(get_dt(), "value", "point", -1, "top"),
                "Assertion on 'named_n' failed")
-  expect_error(.set_boxplot_rank_labels(get_dt(), "value", "point", 2, "middle", 3),
+  expect_error(.set_boxplot_rank_labels(get_dt(), "value", "point", 2, "middle"),
                "Assertion on 'named_n_mode' failed")
-  expect_error(.set_boxplot_rank_labels(get_dt(), "value", "point", 2, "top", -1),
-               "Assertion on 'named_n_max' failed")
 })
 
 test_that(".add_boxplot_rank_layers works as expected", {
@@ -250,7 +247,7 @@ test_that(".add_boxplot_rank_layers works as expected", {
                                is_labeled = c(TRUE, FALSE, TRUE, FALSE),
                                label = c("p1", "", "p3", ""))
   settings <- .get_boxplot_settings()
-  plt <- .plot_boxplot_plain(dt, "group", "value", "red", settings, na_rm = TRUE)
+  plt <- .plot_boxplot_plain(dt, "group", "value", "red", settings)
 
   res <- .add_boxplot_rank_layers(plt, dt, "group", "value", named_n = 2, settings)
   expect_equal(get_layer_geoms(res),
