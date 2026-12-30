@@ -3,7 +3,6 @@
 #' @return named list with \code{boxplot_fill}, \code{hline_color}, \code{jitter_points_color}
 #'   and \code{edge_color} from \code{settings.json}
 #'
-#' @keywords single-agent_plots
 #' @keywords internal
 .get_boxplot_settings <- function() {
   list(
@@ -21,6 +20,14 @@
 #' @param fit_source string with the fit source, or \code{NULL}
 #'
 #' @return \code{data.table} with the selected rows; warns when \code{fit_source} has no rows
+#'
+#' @examples
+#' \donttest{
+#' dt <- data.table::data.table(normalization_type = c("GR", "GR", "RV"),
+#'                              fit_source = c("gDR", "alt", "gDR"),
+#'                              xc50 = c(0.1, 0.2, 0.3))
+#' gDRplots:::.filter_boxplot_data(dt, normalization_type = "GR", fit_source = "gDR")
+#' }
 #'
 #' @keywords internal
 .filter_boxplot_data <- function(dt,
@@ -44,7 +51,12 @@
 #' @return the first color of \code{colors_vec} if all its colors are valid,
 #'    else \code{boxplot_fill}
 #'
-#' @keywords single-agent_plots
+#' @examples
+#' \donttest{
+#' gDRplots:::.get_boxplot_fill_color(colors_vec = NULL, boxplot_fill = "#A6CEE3")
+#' gDRplots:::.get_boxplot_fill_color(colors_vec = c("red", "blue"), boxplot_fill = "#A6CEE3")
+#' }
+#'
 #' @keywords internal
 .get_boxplot_fill_color <- function(colors_vec,
                                     boxplot_fill) {
@@ -67,7 +79,13 @@
 #' @return character vector of colors named by the values of \code{col_var},
 #'   in the order of the rows
 #'
-#' @keywords single-agent_plots
+#' @examples
+#' \donttest{
+#' dt <- data.table::data.table(Tissue = c("tissue_y", "tissue_x", "tissue_y"))
+#' gDRplots:::.get_boxplot_category_colors(dt, col_var = "Tissue", colors_vec = NULL)
+#' gDRplots:::.get_boxplot_category_colors(dt, col_var = "Tissue", colors_vec = c("red", "blue"))
+#' }
+#'
 #' @keywords internal
 .get_boxplot_category_colors <- function(dt,
                                          col_var,
@@ -99,7 +117,17 @@
 #'
 #' @return \code{ggplot} object with the zero line and the boxplots
 #'
-#' @keywords single-agent_plots
+#' @examples
+#' \donttest{
+#' dt <- data.table::data.table(Tissue = c("tissue_x", "tissue_x", "tissue_y", "tissue_y"),
+#'                              xc50 = c(0.1, 0.2, 0.3, 0.4))
+#' gDRplots:::.plot_boxplot_plain(dt,
+#'                                group_var = "Tissue",
+#'                                metric = "xc50",
+#'                                fill_color = "#A6CEE3",
+#'                                settings = gDRplots:::.get_boxplot_settings())
+#' }
+#'
 #' @keywords internal
 .plot_boxplot_plain <- function(dt,
                                 group_var,
@@ -130,7 +158,21 @@
 #'
 #' @return \code{ggplot} object with the zero line, the legend points and the boxplots
 #'
-#' @keywords single-agent_plots
+#' @examples
+#' \donttest{
+#' dt <- data.table::data.table(CellLineName = c("cellline_A", "cellline_A",
+#'                                               "cellline_B", "cellline_B"),
+#'                              Tissue = c("tissue_x", "tissue_x", "tissue_y", "tissue_y"),
+#'                              xc50 = c(0.1, 0.2, 0.3, 0.4))
+#' fill_colors <- gDRplots:::.get_boxplot_category_colors(dt, col_var = "Tissue", colors_vec = NULL)
+#' gDRplots:::.plot_boxplot_by_category(dt,
+#'                                      group_var = "CellLineName",
+#'                                      metric = "xc50",
+#'                                      col_var = "Tissue",
+#'                                      fill_colors = fill_colors,
+#'                                      settings = gDRplots:::.get_boxplot_settings())
+#' }
+#'
 #' @keywords internal
 .plot_boxplot_by_category <- function(dt,
                                       group_var,
@@ -168,7 +210,17 @@
 #'
 #' @return \code{ggplot} object with the zero line and the boxplots
 #'
-#' @keywords single-agent_plots
+#' @examples
+#' \donttest{
+#' dt <- data.table::data.table(Tissue = c("tissue_x", "tissue_x", "tissue_y", "tissue_y"),
+#'                              xc50 = c(0.1, 0.2, 0.3, 0.4))
+#' gDRplots:::.plot_boxplot_by_group(dt,
+#'                                   group_var = "Tissue",
+#'                                   metric = "xc50",
+#'                                   fill_colors = c(tissue_x = "red", tissue_y = "blue"),
+#'                                   settings = gDRplots:::.get_boxplot_settings())
+#' }
+#'
 #' @keywords internal
 .plot_boxplot_by_group <- function(dt,
                                    group_var,
@@ -206,7 +258,6 @@
 #'
 #' @return \code{ggplot} object with the jitter points
 #'
-#' @keywords single-agent_plots
 #' @keywords internal
 .add_boxplot_points <- function(plt,
                                 dt,
@@ -250,7 +301,15 @@
 #' @return list with \code{dt} (rows of the groups), \code{group_names} (sorted groups in the rows)
 #'   and \code{group_names_requested}; warns when every group has one row or there is one group
 #'
-#' @keywords single-agent_plots
+#' @examples
+#' \donttest{
+#' dt <- data.table::data.table(Tissue = c("tissue_y", "tissue_x", "tissue_y", "tissue_x", "tissue_z"),
+#'                              xc50 = c(0.1, 0.2, 0.3, 0.4, 0.5))
+#' gDRplots:::.resolve_boxplot_groups(dt,
+#'                                    group_var = "Tissue",
+#'                                    group_names = c("tissue_y", "tissue_x"))
+#' }
+#'
 #' @keywords internal
 .resolve_boxplot_groups <- function(dt,
                                     group_var,
@@ -283,7 +342,13 @@
 #'
 #' @return string when all values are NA or all are infinite, else \code{NULL}
 #'
-#' @keywords single-agent_plots
+#' @examples
+#' \donttest{
+#' gDRplots:::.get_boxplot_caption(c(NA_real_, NA_real_))
+#' gDRplots:::.get_boxplot_caption(c(Inf, -Inf))
+#' gDRplots:::.get_boxplot_caption(c(0.1, NA))
+#' }
+#'
 #' @keywords internal
 .get_boxplot_caption <- function(values) {
   checkmate::assert_numeric(values)
@@ -310,7 +375,17 @@
 #' @return list with \code{dt} (a copy with columns \code{is_labeled} and \code{label})
 #'   and \code{named_n} (capped at the number of rows with a value)
 #'
-#' @keywords single-agent_plots
+#' @examples
+#' \donttest{
+#' dt <- data.table::data.table(CellLineName = c("cellline_A", "cellline_B", "cellline_C"),
+#'                              xc50 = c(0.3, 0.1, 0.2))
+#' gDRplots:::.set_boxplot_rank_labels(dt,
+#'                                     metric = "xc50",
+#'                                     point_var = "CellLineName",
+#'                                     named_n = 2,
+#'                                     named_n_mode = "bottom")
+#' }
+#'
 #' @keywords internal
 .set_boxplot_rank_labels <- function(dt,
                                      metric,
@@ -438,7 +513,6 @@
 #'                                        selection_label = "drug_001")
 #' }
 #'
-#' @keywords single-agent_plots
 #' @keywords internal
 .plot_boxplot_metric_by_grp <- function(dt,
                                         group_var,
