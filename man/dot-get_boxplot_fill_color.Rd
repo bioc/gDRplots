@@ -18,5 +18,11 @@ the first color of \code{colors_vec} if all its colors are valid,
 \description{
 Get the fill color of plain boxplots
 }
+\examples{
+\donttest{
+gDRplots:::.get_boxplot_fill_color(colors_vec = NULL, boxplot_fill = "#A6CEE3")
+gDRplots:::.get_boxplot_fill_color(colors_vec = c("red", "blue"), boxplot_fill = "#A6CEE3")
+}
+
+}
 \keyword{internal}
-\keyword{single-agent_plots}

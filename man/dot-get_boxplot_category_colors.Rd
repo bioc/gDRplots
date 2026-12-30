@@ -20,5 +20,12 @@ character vector of colors named by the values of \code{col_var},
 \description{
 Get the fill colors of boxplots colored by a category
 }
+\examples{
+\donttest{
+dt <- data.table::data.table(Tissue = c("tissue_y", "tissue_x", "tissue_y"))
+gDRplots:::.get_boxplot_category_colors(dt, col_var = "Tissue", colors_vec = NULL)
+gDRplots:::.get_boxplot_category_colors(dt, col_var = "Tissue", colors_vec = c("red", "blue"))
+}
+
+}
 \keyword{internal}
-\keyword{single-agent_plots}

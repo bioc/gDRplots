@@ -14,4 +14,3 @@ named list with \code{boxplot_fill}, \code{hline_color}, \code{jitter_points_col
 Get the colors of the metric boxplots
 }
 \keyword{internal}
-\keyword{single-agent_plots}

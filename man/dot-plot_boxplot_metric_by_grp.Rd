@@ -74,4 +74,3 @@ gDRplots:::.plot_boxplot_metric_by_grp(dt,
 
 }
 \keyword{internal}
-\keyword{single-agent_plots}

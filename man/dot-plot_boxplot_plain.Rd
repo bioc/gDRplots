@@ -23,5 +23,16 @@
 \description{
 Plot plain boxplots of a metric
 }
+\examples{
+\donttest{
+dt <- data.table::data.table(Tissue = c("tissue_x", "tissue_x", "tissue_y", "tissue_y"),
+                             xc50 = c(0.1, 0.2, 0.3, 0.4))
+gDRplots:::.plot_boxplot_plain(dt,
+                               group_var = "Tissue",
+                               metric = "xc50",
+                               fill_color = "#A6CEE3",
+                               settings = gDRplots:::.get_boxplot_settings())
+}
+
+}
 \keyword{internal}
-\keyword{single-agent_plots}

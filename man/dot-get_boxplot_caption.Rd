@@ -15,5 +15,12 @@ string when all values are NA or all are infinite, else \code{NULL}
 \description{
 Get the caption of a metric boxplot by group without values to draw
 }
+\examples{
+\donttest{
+gDRplots:::.get_boxplot_caption(c(NA_real_, NA_real_))
+gDRplots:::.get_boxplot_caption(c(Inf, -Inf))
+gDRplots:::.get_boxplot_caption(c(0.1, NA))
+}
+
+}
 \keyword{internal}
-\keyword{single-agent_plots}

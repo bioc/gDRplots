@@ -24,5 +24,16 @@ list with \code{dt} (a copy with columns \code{is_labeled} and \code{label})
 \description{
 Only rows with a value of \code{metric} can be labeled.
 }
+\examples{
+\donttest{
+dt <- data.table::data.table(CellLineName = c("cellline_A", "cellline_B", "cellline_C"),
+                             xc50 = c(0.3, 0.1, 0.2))
+gDRplots:::.set_boxplot_rank_labels(dt,
+                                    metric = "xc50",
+                                    point_var = "CellLineName",
+                                    named_n = 2,
+                                    named_n_mode = "bottom")
+}
+
+}
 \keyword{internal}
-\keyword{single-agent_plots}

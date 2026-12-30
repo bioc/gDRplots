@@ -19,4 +19,13 @@
 \description{
 Filter the rows of a metric boxplot by normalization type and fit source
 }
+\examples{
+\donttest{
+dt <- data.table::data.table(normalization_type = c("GR", "GR", "RV"),
+                             fit_source = c("gDR", "alt", "gDR"),
+                             xc50 = c(0.1, 0.2, 0.3))
+gDRplots:::.filter_boxplot_data(dt, normalization_type = "GR", fit_source = "gDR")
+}
+
+}
 \keyword{internal}

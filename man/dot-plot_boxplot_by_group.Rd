@@ -23,5 +23,16 @@
 \description{
 Plot boxplots of a metric colored by group, without legend
 }
+\examples{
+\donttest{
+dt <- data.table::data.table(Tissue = c("tissue_x", "tissue_x", "tissue_y", "tissue_y"),
+                             xc50 = c(0.1, 0.2, 0.3, 0.4))
+gDRplots:::.plot_boxplot_by_group(dt,
+                                  group_var = "Tissue",
+                                  metric = "xc50",
+                                  fill_colors = c(tissue_x = "red", tissue_y = "blue"),
+                                  settings = gDRplots:::.get_boxplot_settings())
+}
+
+}
 \keyword{internal}
-\keyword{single-agent_plots}

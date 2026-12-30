@@ -25,4 +25,3 @@ Points are colored by \code{point_var} when \code{colored_pts_flag} is \code{TRU
 and \code{point_var} has fewer than 10 values.
 }
 \keyword{internal}
-\keyword{single-agent_plots}

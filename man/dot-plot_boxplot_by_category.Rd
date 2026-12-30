@@ -32,5 +32,20 @@
 \description{
 Plot boxplots of a metric colored by a category, with its legend
 }
+\examples{
+\donttest{
+dt <- data.table::data.table(CellLineName = c("cellline_A", "cellline_A",
+                                              "cellline_B", "cellline_B"),
+                             Tissue = c("tissue_x", "tissue_x", "tissue_y", "tissue_y"),
+                             xc50 = c(0.1, 0.2, 0.3, 0.4))
+fill_colors <- gDRplots:::.get_boxplot_category_colors(dt, col_var = "Tissue", colors_vec = NULL)
+gDRplots:::.plot_boxplot_by_category(dt,
+                                     group_var = "CellLineName",
+                                     metric = "xc50",
+                                     col_var = "Tissue",
+                                     fill_colors = fill_colors,
+                                     settings = gDRplots:::.get_boxplot_settings())
+}
+
+}
 \keyword{internal}
-\keyword{single-agent_plots}

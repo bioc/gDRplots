@@ -20,5 +20,14 @@ list with \code{dt} (rows of the groups), \code{group_names} (sorted groups in t
 \description{
 Resolve the groups of a metric boxplot by group
 }
+\examples{
+\donttest{
+dt <- data.table::data.table(Tissue = c("tissue_y", "tissue_x", "tissue_y", "tissue_x", "tissue_z"),
+                             xc50 = c(0.1, 0.2, 0.3, 0.4, 0.5))
+gDRplots:::.resolve_boxplot_groups(dt,
+                                   group_var = "Tissue",
+                                   group_names = c("tissue_y", "tissue_x"))
+}
+
+}
 \keyword{internal}
-\keyword{single-agent_plots}
