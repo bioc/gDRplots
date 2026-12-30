@@ -28,7 +28,8 @@
 #' @param swap_axes logical flag indicating whether to swap the axes with drugs of the heatmap
 #' @param show_values logical flag indicating whether to show values of the metric on the heatmap
 #' @param scale_type string, \code{"smooth"} for the response palette and limits
-#'   or \code{"excess"} for the palette and symmetric limits of a difference; only \code{"smooth"} caps values at 1.1;
+#'   or \code{"excess"} for the palette and symmetric limits of a difference; only \code{"smooth"} caps values,
+#'   at \code{SMOOTH_CAP} of the \code{HM_LIMITS} entry of \code{settings.json};
 #'   \code{NULL} (default) picks the scale for "smooth", "hsa_excess" and "bliss_excess"
 #'   and is an error for any other \code{metric}
 #'
