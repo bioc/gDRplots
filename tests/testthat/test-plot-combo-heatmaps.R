@@ -1132,6 +1132,39 @@ test_that("prep_hm_limits works as expected", {
                "Assertion on 'normalization_type' failed: Must be element of set")
 })
 
+test_that("prep_hm_limits returns the fixed bounds for input without finite values", {
+  for (vec in list(c(NA, Inf, -Inf), NA_real_, c(Inf, Inf), numeric(0))) {
+    # smooth
+    expect_silent(lim <- prep_hm_limits(vec))
+    expect_equal(lim, c(0, 1))
+    expect_equal(prep_hm_limits(vec, normalization_type = "RV"), c(0, 1))
+    expect_equal(prep_hm_limits(vec, symmetric = TRUE), c(-1, 1))
+    # excess
+    expect_silent(lim <- prep_hm_limits(vec, scale_type = "excess"))
+    expect_equal(lim, c(-0.25, 0.25))
+    expect_equal(prep_hm_limits(vec, scale_type = "excess", symmetric = TRUE), c(-0.25, 0.25))
+  }
+
+  # a single finite value is still used
+  expect_equal(prep_hm_limits(c(NA, 1.5, Inf)), c(0, 1.5))
+  expect_equal(prep_hm_limits(c(NA, -0.6, -Inf), scale_type = "excess"), c(-0.6, 0.25))
+})
+
+test_that("HM_LIMITS setting holds the fixed bounds of the combo heatmaps", {
+  hm_limits <- .get_setting("HM_LIMITS")
+  expect_type(hm_limits, "list")
+  expect_setequal(names(hm_limits), c("SMOOTH_MIN", "SMOOTH_MAX", "SMOOTH_CAP", "EXCESS_ABS_MIN"))
+  expect_equal(hm_limits$SMOOTH_MIN, 0)
+  expect_equal(hm_limits$SMOOTH_MAX, 1)
+  expect_equal(hm_limits$SMOOTH_CAP, 1.1)
+  expect_equal(hm_limits$EXCESS_ABS_MIN, 0.25)
+
+  # the bounds of prep_hm_limits follow the setting
+  expect_equal(prep_hm_limits(c(0.2, 0.5)), c(hm_limits$SMOOTH_MIN, hm_limits$SMOOTH_MAX))
+  expect_equal(prep_hm_limits(c(-0.01, 0.01), scale_type = "excess"),
+               c(-hm_limits$EXCESS_ABS_MIN, hm_limits$EXCESS_ABS_MIN))
+})
+
 test_that("transform_log_conc works as expected", {
   vec <- c(0, 0.003, 0.01, 0.03)
   result <- log10(vec)
