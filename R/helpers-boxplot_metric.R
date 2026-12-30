@@ -96,7 +96,6 @@
 #' @param metric string name of the metric column
 #' @param fill_color string with the fill color
 #' @param settings list from \code{.get_boxplot_settings()}
-#' @param na_rm logical flag passed to \code{na.rm} of \code{ggplot2::geom_boxplot}
 #'
 #' @return \code{ggplot} object with the zero line and the boxplots
 #'
@@ -106,14 +105,12 @@
                                 group_var,
                                 metric,
                                 fill_color,
-                                settings,
-                                na_rm) {
+                                settings) {
   checkmate::assert_data_table(dt)
   checkmate::assert_choice(group_var, choices = names(dt))
   checkmate::assert_choice(metric, choices = names(dt))
   checkmate::assert_string(fill_color)
   checkmate::assert_list(settings, types = "character")
-  checkmate::assert_flag(na_rm)
 
   ggplot2::ggplot(data = dt,
                   mapping = ggplot2::aes(x = get(group_var), y = get(metric))) +
@@ -122,7 +119,7 @@
     ggplot2::geom_boxplot(fill = fill_color,
                           color = settings$edge_color,
                           alpha = 0.25, staplewidth = 0.5,
-                          na.rm = na_rm, outliers = FALSE)
+                          na.rm = TRUE, outliers = FALSE)
 }
 
 #' Plot boxplots of a metric colored by a category, with its legend
@@ -130,7 +127,6 @@
 #' @inheritParams .plot_boxplot_plain
 #' @param col_var string name of the category column
 #' @param fill_colors character vector from \code{.get_boxplot_category_colors()}
-#' @param na_rm_points logical flag passed to \code{na.rm} of the legend points
 #'
 #' @return \code{ggplot} object with the zero line, the legend points and the boxplots
 #'
@@ -141,22 +137,20 @@
                                       metric,
                                       col_var,
                                       fill_colors,
-                                      settings,
-                                      na_rm_points) {
+                                      settings) {
   checkmate::assert_data_table(dt)
   checkmate::assert_choice(group_var, choices = names(dt))
   checkmate::assert_choice(metric, choices = names(dt))
   checkmate::assert_choice(col_var, choices = names(dt))
   checkmate::assert_character(fill_colors)
   checkmate::assert_list(settings, types = "character")
-  checkmate::assert_flag(na_rm_points)
 
   ggplot2::ggplot(data = dt,
                   mapping = ggplot2::aes(x = get(group_var), y = get(metric))) +
     ggplot2::geom_hline(yintercept = 0,
                         color = settings$hline_color, linetype = "solid") +
     ggplot2::geom_point(ggplot2::aes(fill = get(col_var)),
-                        size = -1, alpha = 0.25, na.rm = na_rm_points) +
+                        size = -1, alpha = 0.25, na.rm = TRUE) +
     ggplot2::geom_boxplot(ggplot2::aes(fill = get(col_var)),
                           color = settings$edge_color,
                           alpha = 0.25, staplewidth = 0.5,
@@ -283,17 +277,38 @@
   list(dt = dt, group_names = group_names, group_names_requested = group_names_requested)
 }
 
+#' Get the caption of a metric boxplot by group without values to draw
+#'
+#' @param values numeric vector with the values of the metric
+#'
+#' @return string when all values are NA or all are infinite, else \code{NULL}
+#'
+#' @keywords single-agent_plots
+#' @keywords internal
+.get_boxplot_caption <- function(values) {
+  checkmate::assert_numeric(values)
+
+  if (all(is.na(values))) {
+    "All values for selected metric are NAs."
+  } else if (all(is.infinite(values))) {
+    "All values for selected metric are infinite."
+  } else {
+    NULL
+  }
+}
+
 #' Mark the points to label in a metric boxplot by group
+#'
+#' Only rows with a value of \code{metric} can be labeled.
 #'
 #' @param dt data.table with the rows to plot
 #' @param metric string name of the metric column
 #' @param point_var string name of the column used as label
 #' @param named_n number of points to label
 #' @param named_n_mode string, \code{"top"} or \code{"bottom"}
-#' @param named_n_max number of rows that can be labeled
 #'
 #' @return list with \code{dt} (a copy with columns \code{is_labeled} and \code{label})
-#'   and \code{named_n} (capped at \code{named_n_max})
+#'   and \code{named_n} (capped at the number of rows with a value)
 #'
 #' @keywords single-agent_plots
 #' @keywords internal
@@ -301,20 +316,18 @@
                                      metric,
                                      point_var,
                                      named_n,
-                                     named_n_mode,
-                                     named_n_max) {
+                                     named_n_mode) {
   checkmate::assert_data_table(dt)
   checkmate::assert_choice(metric, choices = names(dt))
   checkmate::assert_choice(point_var, choices = names(dt))
   checkmate::assert_number(named_n, lower = 0)
   checkmate::assert_choice(named_n_mode, choices = c("top", "bottom"))
-  checkmate::assert_count(named_n_max)
 
   dt <- data.table::copy(dt)
   data.table::setorderv(dt, cols = metric)
   dt[, `:=`(is_labeled = FALSE, label = "")]
   if (named_n > 0) {
-    named_n <- min(named_n, named_n_max)
+    named_n <- min(named_n, NROW(dt[!is.na(get(metric)), ]))
     if (named_n_mode == "top") {
       dt <- dt[order(-get(metric)), ][seq_len(named_n), `:=`(is_labeled = TRUE, label = get(point_var))]
     } else if (named_n_mode == "bottom") {

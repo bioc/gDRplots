@@ -129,18 +129,17 @@ plot_boxplot_metric_sa <- function(
   plt_title <- sprintf("Number of unique %s: %s", group_label, NROW(unique(dt_met[[point_var]])))
 
   if (grouped_flag) {
-    data.table::setorderv(dt_met, col_var)
+    data.table::setorderv(dt_met, c(col_var, group_var))
     dt_met[[group_var]] <- factor(dt_met[[group_var]], levels = unique(dt_met[[group_var]]))
 
     fill_colors <- .get_boxplot_category_colors(dt_met, col_var, colors_vec)
-    plt <- .plot_boxplot_by_category(dt_met, group_var, metric, col_var, fill_colors, settings,
-                                     na_rm_points = TRUE)
+    plt <- .plot_boxplot_by_category(dt_met, group_var, metric, col_var, fill_colors, settings)
   } else {
     data.table::setorderv(dt_met, group_var)
     dt_met[[group_var]] <- factor(dt_met[[group_var]])
 
     fill_color <- .get_boxplot_fill_color(colors_vec, settings$boxplot_fill)
-    plt <- .plot_boxplot_plain(dt_met, group_var, metric, fill_color, settings, na_rm = TRUE) +
+    plt <- .plot_boxplot_plain(dt_met, group_var, metric, fill_color, settings) +
       ggplot2::theme(legend.position = "none")
   }
 
@@ -209,21 +208,6 @@ plot_boxplot_metric_sa_by_CLs <- function(
 ) {
 
   cellline_name <- gDRutils::get_env_identifiers("cellline_name")
-  tissue <- gDRutils::get_env_identifiers("cellline_tissue")
-  drug_name <- gDRutils::get_env_identifiers("drug_name")
-
-  checkmate::assert_data_table(dt_metrics)
-  normalization_type <- .resolve_normalization_type(normalization_type, dt_metrics, experiment_type)
-  numeric_columns <- names(dt_metrics)[vapply(dt_metrics, is.numeric, logical(1))]
-  checkmate::assert_choice(metric, choices = numeric_columns)
-  checkmate::assert_names(names(dt_metrics),
-                          must.include = c(cellline_name, tissue, drug_name, metric))
-  checkmate::assert_string(fit_source, null.ok = TRUE)
-  checkmate::assert_flag(grouped_flag)
-  checkmate::assert_flag(colored_pts_flag)
-  checkmate::assert_character(colors_vec, null.ok = TRUE)
-  checkmate::assert_flag(with_inf)
-  checkmate::assert_string(experiment_type, null.ok = TRUE)
 
   plt <-
     plot_boxplot_metric_sa(
@@ -294,22 +278,7 @@ plot_boxplot_metric_sa_by_drugs <- function(
     experiment_type = NULL
 ) {
 
-  cellline_name <- gDRutils::get_env_identifiers("cellline_name")
   drug_name <- gDRutils::get_env_identifiers("drug_name")
-  drug_MOA <- gDRutils::get_env_identifiers("drug_moa")
-
-  checkmate::assert_data_table(dt_metrics)
-  normalization_type <- .resolve_normalization_type(normalization_type, dt_metrics, experiment_type)
-  numeric_columns <- names(dt_metrics)[vapply(dt_metrics, is.numeric, logical(1))]
-  checkmate::assert_choice(metric, choices = numeric_columns)
-  checkmate::assert_names(names(dt_metrics),
-                          must.include = c(cellline_name, drug_name, drug_MOA, metric))
-  checkmate::assert_string(fit_source, null.ok = TRUE)
-  checkmate::assert_flag(grouped_flag)
-  checkmate::assert_flag(colored_pts_flag)
-  checkmate::assert_character(colors_vec, null.ok = TRUE)
-  checkmate::assert_flag(with_inf)
-  checkmate::assert_string(experiment_type, null.ok = TRUE)
 
   plt <-
     plot_boxplot_metric_sa(
@@ -475,25 +444,18 @@ plot_boxplot_metric_sa_by_grp <- function(
 
   # log10 for xc50
   if (metric == "xc50") {
-    dt_met[get(metric) >= 0, (metric) := log10(get(metric))]
+    dt_met[, (metric) := log10(get(metric))]
   }
 
-  if (all(is.na(dt_met[[metric]]))) {
-    caption_info <- "All values for selected metric are NAs."
-  } else if (all(is.infinite(dt_met[[metric]]))) {
-    caption_info <- "All values for selected metric are infinite."
-  } else {
-    caption_info <- NULL
-  }
+  caption_info <- .get_boxplot_caption(dt_met[[metric]])
 
   # handle -Inf (NA will be not shown on boxplots when with_inf = FALSE)
   if (!with_inf) {
     dt_met[is.infinite(get(metric)), (metric) := NA]
   }
 
-  # coloring points by rank; only rows with a value can be labeled
-  ranked <- .set_boxplot_rank_labels(dt_met, metric, point_var, named_n, named_n_mode,
-                                     named_n_max = NROW(dt_met[!is.na(get(metric)), ]))
+  # coloring points by rank
+  ranked <- .set_boxplot_rank_labels(dt_met, metric, point_var, named_n, named_n_mode)
   dt_met <- ranked$dt
 
   # plot
@@ -511,7 +473,7 @@ plot_boxplot_metric_sa_by_grp <- function(
     plt <- .plot_boxplot_by_group(dt_met, group_var, metric, fill_colors, settings)
   } else {
     fill_color <- .get_boxplot_fill_color(colors_vec, settings$boxplot_fill)
-    plt <- .plot_boxplot_plain(dt_met, group_var, metric, fill_color, settings, na_rm = TRUE)
+    plt <- .plot_boxplot_plain(dt_met, group_var, metric, fill_color, settings)
   }
 
   plt <- .add_boxplot_rank_layers(plt, dt_met_lbl, group_var, metric, ranked$named_n, settings)
@@ -646,11 +608,10 @@ plot_boxplot_metric_combo <- function(
     dt_sco[[group_var]] <- factor(dt_sco[[group_var]], levels = unique(dt_sco[[group_var]]))
 
     fill_colors <- .get_boxplot_category_colors(dt_sco, col_var, colors_vec)
-    plt <- .plot_boxplot_by_category(dt_sco, group_var, metric, col_var, fill_colors, settings,
-                                     na_rm_points = FALSE)
+    plt <- .plot_boxplot_by_category(dt_sco, group_var, metric, col_var, fill_colors, settings)
   } else {
     fill_color <- .get_boxplot_fill_color(colors_vec, settings$boxplot_fill)
-    plt <- .plot_boxplot_plain(dt_sco, group_var, metric, fill_color, settings, na_rm = FALSE) +
+    plt <- .plot_boxplot_plain(dt_sco, group_var, metric, fill_color, settings) +
       ggplot2::theme(legend.position = "none")
   }
 
@@ -717,23 +678,6 @@ plot_boxplot_metric_combo_by_CLs <- function(
 ) {
 
   cellline_name <- gDRutils::get_env_identifiers("cellline_name")
-  tissue <- gDRutils::get_env_identifiers("cellline_tissue")
-  drug_name <- gDRutils::get_env_identifiers("drug_name")
-  drug_name_2 <- gDRutils::get_env_identifiers("drug_name2")
-
-  checkmate::assert_data_table(dt_scores)
-  normalization_type <- .resolve_normalization_type(
-    normalization_type, dt_scores,
-    gDRutils::get_supported_experiments("combo")
-  )
-  numeric_columns <- names(dt_scores)[vapply(dt_scores, is.numeric, logical(1))]
-  checkmate::assert_choice(metric, choices = numeric_columns)
-  checkmate::assert_names(names(dt_scores),
-                          must.include = c(cellline_name, tissue, drug_name, drug_name_2, metric))
-  checkmate::assert_string(fit_source, null.ok = TRUE)
-  checkmate::assert_flag(grouped_flag)
-  checkmate::assert_flag(colored_pts_flag)
-  checkmate::assert_character(colors_vec, null.ok = TRUE)
 
   plt <-
     plot_boxplot_metric_combo(
@@ -789,22 +733,7 @@ plot_boxplot_metric_combo_by_drugs <- function(
     colors_vec = NULL
 ) {
 
-  cellline_name <- gDRutils::get_env_identifiers("cellline_name")
   drug_name <- gDRutils::get_env_identifiers("drug_name")
-  drug_name_2 <- gDRutils::get_env_identifiers("drug_name2")
-
-  checkmate::assert_data_table(dt_scores)
-  normalization_type <- .resolve_normalization_type(
-    normalization_type, dt_scores,
-    gDRutils::get_supported_experiments("combo")
-  )
-  numeric_columns <- names(dt_scores)[vapply(dt_scores, is.numeric, logical(1))]
-  checkmate::assert_choice(metric, choices = numeric_columns)
-  checkmate::assert_names(names(dt_scores),
-                          must.include = c(cellline_name, drug_name, drug_name_2, metric))
-  checkmate::assert_string(fit_source, null.ok = TRUE)
-  checkmate::assert_flag(colored_pts_flag)
-  checkmate::assert_character(colors_vec, null.ok = TRUE)
 
   plt <-
     plot_boxplot_metric_combo(
@@ -923,9 +852,11 @@ plot_boxplot_metric_combo_by_grp <- function(
     point_var <- "DrugCombination"
   } else if (selection_var == drug_name) {
     checkmate::assert_character(selection_name, len = 2, any.missing = FALSE)
-    checkmate::assert_true(
-      NROW(dt_scores[(get(drug_name) == selection_name[1] & get(drug_name_2) == selection_name[2]) |
-                       (get(drug_name) == selection_name[2] & get(drug_name_2) == selection_name[1])]) > 1)
+    n_pair <- NROW(dt_scores[(get(drug_name) == selection_name[1] & get(drug_name_2) == selection_name[2]) |
+                               (get(drug_name) == selection_name[2] & get(drug_name_2) == selection_name[1])])
+    if (n_pair == 0) {
+      stop(sprintf("No rows for the drug pair '%s'.", paste(selection_name, collapse = " x ")))
+    }
     point_var <- cellline_name
   }
   checkmate::assert_string(group_var)
@@ -969,9 +900,10 @@ plot_boxplot_metric_combo_by_grp <- function(
   dt_sco <- groups$dt
   group_names <- groups$group_names
 
-  # coloring points by rank; every row can be labeled
-  ranked <- .set_boxplot_rank_labels(dt_sco, metric, point_var, named_n, named_n_mode,
-                                     named_n_max = NROW(dt_sco))
+  caption_info <- .get_boxplot_caption(dt_sco[[metric]])
+
+  # coloring points by rank
+  ranked <- .set_boxplot_rank_labels(dt_sco, metric, point_var, named_n, named_n_mode)
   dt_sco <- ranked$dt
 
   # plot
@@ -991,7 +923,7 @@ plot_boxplot_metric_combo_by_grp <- function(
     plt <- .plot_boxplot_by_group(dt_sco, group_var, metric, fill_colors, settings)
   } else {
     fill_color <- .get_boxplot_fill_color(colors_vec, settings$boxplot_fill)
-    plt <- .plot_boxplot_plain(dt_sco, group_var, metric, fill_color, settings, na_rm = FALSE)
+    plt <- .plot_boxplot_plain(dt_sco, group_var, metric, fill_color, settings)
   }
 
   plt <- .add_boxplot_rank_layers(plt, dt_sco_lbl, group_var, metric, ranked$named_n, settings)
@@ -999,7 +931,8 @@ plot_boxplot_metric_combo_by_grp <- function(
   plt <- plt +
     ggplot2::labs(title = plt_title,
                   y = get_hm_title(metric, normalization_type),
-                  x = "")
+                  x = "",
+                  caption = caption_info)
   plt <- .add_boxplot_theme(plt)
 
   return(plt)
