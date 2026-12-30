@@ -1,3 +1,6 @@
+## gDRplots 1.1.18 - 2026-12-30
+* refactor the metric boxplots: move repeated code of metric boxplots to internal helpers
+
 ## gDRplots 1.1.17 - 2026-12-29
 * move the fixed limits and the smooth cap of combo heatmaps to `settings.json`
 * fix combo heatmap limits for data without finite values

@@ -103,24 +103,13 @@ plot_boxplot_metric_sa <- function(
   checkmate::assert_character(colors_vec, null.ok = TRUE)
   checkmate::assert_flag(with_inf)
   checkmate::assert_string(experiment_type, null.ok = TRUE)
-  boxplot_fill <-
-    .get_setting("BOXPLOT_FILL")
-  hline_color <-
-    .get_setting("HLINE_COLOR")
-  jitter_poinst_color <-
-    .get_setting("JITTER_POINST_COLOR")
-  edge_color <-
-    .get_setting("EDGE_COLOR")
+  settings <- .get_boxplot_settings()
 
   if (grouped_flag && colored_pts_flag) {
     message("Please, choose only one coloring option: either `grouped_flag` or `colored_pts_flag`.")
   }
 
-  # filter data for normalization type
-  filter_expr <- substitute(normalization_type == norm_type & fit_source == fit_src,
-                            list(norm_type = normalization_type, fit_src = fit_source))
-  .warn_no_fit_source(dt_metrics, normalization_type, fit_source)
-  dt_met <- dt_metrics[eval(filter_expr)]
+  dt_met <- .filter_boxplot_data(dt_metrics, normalization_type, fit_source)
   dt_met <- dt_met[, c(group_var, point_var, col_var, metric), with = FALSE]
 
   if (metric == "xc50") {
@@ -143,76 +132,25 @@ plot_boxplot_metric_sa <- function(
     data.table::setorderv(dt_met, col_var)
     dt_met[[group_var]] <- factor(dt_met[[group_var]], levels = unique(dt_met[[group_var]]))
 
-    fill_colors <- if (is.null(colors_vec) || !all(vapply(colors_vec, is_valid_color, logical(1)))) {
-      get_qual_colors(NROW(unique(dt_met[[col_var]])))
-    } else if (NROW(colors_vec) != NROW(unique(dt_met[[col_var]]))) {
-      grDevices::colorRampPalette(colors_vec)(NROW(unique(dt_met[[col_var]])))
-    } else {
-      colors_vec
-    }
-    names(fill_colors) <- unique(dt_met[[col_var]])
-
-    plt <-
-      ggplot2::ggplot(data = dt_met,
-                      mapping = ggplot2::aes(x = get(group_var), y = get(metric))) +
-      ggplot2::geom_hline(yintercept = 0, color = hline_color, linetype = "solid") +
-      ggplot2::geom_point(ggplot2::aes(fill = get(col_var)), size = -1, alpha = 0.25, na.rm = TRUE) +
-      ggplot2::geom_boxplot(ggplot2::aes(fill = get(col_var)),
-                            color = edge_color, alpha = 0.25, staplewidth = 0.5,
-                            na.rm = TRUE, outliers = FALSE, show.legend = FALSE) +
-      ggplot2::scale_fill_manual(name = col_var, values = fill_colors) +
-      ggplot2::guides(fill = ggplot2::guide_legend(override.aes = list(shape = 22, size = 10)))
-
+    fill_colors <- .get_boxplot_category_colors(dt_met, col_var, colors_vec)
+    plt <- .plot_boxplot_by_category(dt_met, group_var, metric, col_var, fill_colors, settings,
+                                     na_rm_points = TRUE)
   } else {
     data.table::setorderv(dt_met, group_var)
     dt_met[[group_var]] <- factor(dt_met[[group_var]])
 
-    fill_color <- if (is.null(colors_vec) || !all(vapply(colors_vec, is_valid_color, logical(1)))) {
-      boxplot_fill
-    } else {
-      colors_vec[1]
-    }
-
-    plt <-
-      ggplot2::ggplot(data = dt_met,
-                      mapping = ggplot2::aes(x = get(group_var), y = get(metric))) +
-      ggplot2::geom_hline(yintercept = 0, color = hline_color, linetype = "solid") +
-      ggplot2::geom_boxplot(fill = fill_color,
-                            color = edge_color, alpha = 0.25, staplewidth = 0.5,
-                            na.rm = TRUE, outliers = FALSE) +
+    fill_color <- .get_boxplot_fill_color(colors_vec, settings$boxplot_fill)
+    plt <- .plot_boxplot_plain(dt_met, group_var, metric, fill_color, settings, na_rm = TRUE) +
       ggplot2::theme(legend.position = "none")
   }
 
-  # validation for coloring points
-  if (colored_pts_flag) {
-    if (NROW(unique(dt_met[[point_var]])) >= 10) colored_pts_flag <- FALSE
-  }
-  # jitter point
-  if (colored_pts_flag) {
-    color_points <- get_qual_colors(NROW(unique(dt_met[[point_var]])))
-    names(color_points) <- unique(dt_met[[point_var]])
+  plt <- .add_boxplot_points(plt, dt_met, point_var, colored_pts_flag, settings)
 
-    plt <- plt +
-      ggplot2::geom_jitter(mapping = ggplot2::aes(color = get(point_var)), size = 2, alpha = 0.75,
-                           width = 0.2, height = 0, na.rm = TRUE) +
-      ggplot2::scale_color_manual(name = drug_name, values = color_points) +
-      ggplot2::guides(color = ggplot2::guide_legend(title = point_var))
-  } else {
-    plt <- plt +
-      ggplot2::geom_jitter(color = jitter_poinst_color, alpha = 0.75,
-                           width = 0.2, height = 0, na.rm = TRUE)
-  }
-
-  # final
   plt <- plt +
     ggplot2::labs(title = plt_title,
                   y = .get_metric_label(metric, normalization_type, experiment_type),
-                  x = "") +
-    .theme_bw() +
-    ggplot2::theme(axis.text.x = ggplot2::element_text(size = 8, angle = 90, vjust = 1, hjust = 1),
-                   axis.text.y = ggplot2::element_text(size = 8),
-                   plot.title = ggplot2::element_text(size = 10),
-                   panel.grid.minor = ggplot2::element_blank())
+                  x = "")
+  plt <- .add_boxplot_theme(plt)
 
   return(plt)
 }
@@ -522,42 +460,18 @@ plot_boxplot_metric_sa_by_grp <- function(
   checkmate::assert_flag(grouped_flag)
   checkmate::assert_character(colors_vec, null.ok = TRUE)
   checkmate::assert_flag(with_inf)
-  boxplot_fill <-
-    .get_setting("BOXPLOT_FILL")
-  hline_color <-
-    .get_setting("HLINE_COLOR")
-  jitter_poinst_color <-
-    .get_setting("JITTER_POINST_COLOR")
-  edge_color <-
-    .get_setting("EDGE_COLOR")
+  settings <- .get_boxplot_settings()
 
-  # filter data for normalization type
-  filter_expr <- substitute(normalization_type == norm_type & fit_source == fit_src,
-                            list(norm_type = normalization_type, fit_src = fit_source))
-  .warn_no_fit_source(dt_metrics, normalization_type, fit_source)
-  dt_met <- dt_metrics[eval(filter_expr)]
+  dt_met <- .filter_boxplot_data(dt_metrics, normalization_type, fit_source)
   # filter by selection
   dt_met <- dt_met[get(selection_var) == selection_name, ]
   # select min required data for plotting
   dt_met <- dt_met[, c(group_var, point_var, metric), with = FALSE]
 
   # update group (it depends on user choice for `group_names` and `selection_name`)
-  group_names_requested <- unique(group_names)
-  group_names <- if (is.null(group_names)) {
-    sort(unique(dt_met[[group_var]]))
-  } else {
-    sort(intersect(unique(dt_met[[group_var]]), group_names))
-  }
-  dt_met <- dt_met[get(group_var) %in% group_names, ]
-
-  # check if there are more groups than rows in table
-  if (data.table::uniqueN(dt_met[[group_var]]) >= NROW(dt_met)) {
-    warning("Every group has only one value. Boxplots cannot be drawn properly, but individual points will be plotted.")
-  }
-  # check if there are more groups than 1
-  if (NROW(unique(dt_met[[group_var]])) == 1) {
-    warning("The `group_var` sholud have more unique values than 1 to create boxplots.")
-  }
+  groups <- .resolve_boxplot_groups(dt_met, group_var, group_names)
+  dt_met <- groups$dt
+  group_names <- groups$group_names
 
   # log10 for xc50
   if (metric == "xc50") {
@@ -577,19 +491,10 @@ plot_boxplot_metric_sa_by_grp <- function(
     dt_met[is.infinite(get(metric)), (metric) := NA]
   }
 
-  # coloring points by rank
-  data.table::setorderv(dt_met, cols = metric)
-  dt_met[, `:=`(is_labeled = FALSE, label = "")]
-  if (named_n > 0) {
-    named_n <- min(named_n, NROW(dt_met[!is.na(get(metric)), ])) # deal with less than n bigger than table
-    if (named_n_mode == "top") {
-      dt_met <-
-        dt_met[order(-get(metric)), ][seq_len(named_n), `:=`(is_labeled = TRUE, label = get(point_var))]
-    } else if (named_n_mode == "bottom") {
-      dt_met <-
-        dt_met[order(get(metric)), ][seq_len(named_n), `:=`(is_labeled = TRUE, label = get(point_var))]
-    }
-  }
+  # coloring points by rank; only rows with a value can be labeled
+  ranked <- .set_boxplot_rank_labels(dt_met, metric, point_var, named_n, named_n_mode,
+                                     named_n_max = NROW(dt_met[!is.na(get(metric)), ]))
+  dt_met <- ranked$dt
 
   # plot
   plt_title <- sprintf("%s for %s by %s",
@@ -600,65 +505,23 @@ plot_boxplot_metric_sa_by_grp <- function(
   dt_met[[group_var]] <- factor(dt_met[[group_var]], levels = group_names)
 
   if (grouped_flag) {
-    fill_colors <- .resolve_group_colors(group_names_requested = group_names_requested,
+    fill_colors <- .resolve_group_colors(group_names_requested = groups$group_names_requested,
                                          group_names = group_names,
                                          colors_vec = colors_vec)
-
-    plt <-
-      ggplot2::ggplot(data = dt_met,
-                      mapping = ggplot2::aes(x = get(group_var),
-                                             y = get(metric))) +
-      ggplot2::geom_hline(yintercept = 0, color = hline_color, linetype = "solid") +
-      ggplot2::geom_boxplot(ggplot2::aes(fill = get(group_var)),
-                            color = edge_color, alpha = 0.25, staplewidth = 0.5,
-                            na.rm = TRUE, outliers = FALSE, show.legend = FALSE) +
-      ggplot2::scale_fill_manual(name = group_var, values = fill_colors) +
-      ggplot2::guides(fill = "none")
-
+    plt <- .plot_boxplot_by_group(dt_met, group_var, metric, fill_colors, settings)
   } else {
-    fill_color <- if (is.null(colors_vec) || !all(vapply(colors_vec, is_valid_color, logical(1)))) {
-      boxplot_fill
-    } else {
-      colors_vec[1]
-    }
-
-    plt <-
-      ggplot2::ggplot(data = dt_met,
-                      mapping = ggplot2::aes(x = get(group_var),
-                                             y = get(metric))) +
-      ggplot2::geom_hline(yintercept = 0, color = hline_color, linetype = "solid") +
-      ggplot2::geom_boxplot(fill = fill_color,
-                            color = edge_color, alpha = 0.25, staplewidth = 0.5,
-                            na.rm = TRUE, outliers = FALSE)
+    fill_color <- .get_boxplot_fill_color(colors_vec, settings$boxplot_fill)
+    plt <- .plot_boxplot_plain(dt_met, group_var, metric, fill_color, settings, na_rm = TRUE)
   }
 
-  # adding lbls and points colored when bottom
-  if (named_n > 0) {
-    plt <- plt +
-      ggrepel::geom_text_repel(data = dt_met_lbl,
-                               mapping = ggplot2::aes(x = get(group_var),
-                                                      y = get(metric),
-                                                      label = label),
-                               size = 3, max.overlaps = 20, show.legend = FALSE)
-  }
-  plt <- plt +
-    ggplot2::geom_jitter(mapping = ggplot2::aes(color = is_labeled),
-                         size = 2, alpha = 0.75,
-                         width = 0.2, height = 0, na.rm = TRUE,
-                         show.legend = FALSE) +
-    ggplot2::scale_color_manual(values = c("TRUE" = "red", "FALSE" = jitter_poinst_color))
+  plt <- .add_boxplot_rank_layers(plt, dt_met_lbl, group_var, metric, ranked$named_n, settings)
 
-  # final
   plt <- plt +
     ggplot2::labs(title = plt_title,
                   y = get_hm_title(metric, normalization_type),
                   x = "",
-                  caption = caption_info) +
-    .theme_bw() +
-    ggplot2::theme(axis.text.x = ggplot2::element_text(size = 8, angle = 90, vjust = 1, hjust = 1),
-                   axis.text.y = ggplot2::element_text(size = 8),
-                   plot.title = ggplot2::element_text(size = 10),
-                   panel.grid.minor = ggplot2::element_blank())
+                  caption = caption_info)
+  plt <- .add_boxplot_theme(plt)
 
   return(plt)
 }
@@ -759,24 +622,13 @@ plot_boxplot_metric_combo <- function(
   checkmate::assert_flag(grouped_flag)
   checkmate::assert_flag(colored_pts_flag)
   checkmate::assert_character(colors_vec, null.ok = TRUE)
-  boxplot_fill <-
-    .get_setting("BOXPLOT_FILL")
-  hline_color <-
-    .get_setting("HLINE_COLOR")
-  jitter_poinst_color <-
-    .get_setting("JITTER_POINST_COLOR")
-  edge_color <-
-    .get_setting("EDGE_COLOR")
+  settings <- .get_boxplot_settings()
 
   if (grouped_flag && colored_pts_flag) {
     message("Please, choose only one coloring option: either `grouped_flag` or `colored_pts_flag`.")
   }
 
-  # filter data for normalization type
-  filter_expr <- substitute(normalization_type == norm_type & fit_source == fit_src,
-                            list(norm_type = normalization_type, fit_src = fit_source))
-  .warn_no_fit_source(dt_scores, normalization_type, fit_source)
-  dt_sco_norm <- dt_scores[eval(filter_expr)]
+  dt_sco_norm <- .filter_boxplot_data(dt_scores, normalization_type, fit_source)
 
   dt_sco <- dt_sco_norm[, c(cellline_name, drug_name, drug_name_2, col_var, metric), with = FALSE]
   dt_sco$DrugCombination <-
@@ -793,73 +645,22 @@ plot_boxplot_metric_combo <- function(
     data.table::setorderv(dt_sco, c(col_var, group_var))
     dt_sco[[group_var]] <- factor(dt_sco[[group_var]], levels = unique(dt_sco[[group_var]]))
 
-    fill_colors <- if (is.null(colors_vec) || !all(vapply(colors_vec, is_valid_color, logical(1)))) {
-      get_qual_colors(NROW(unique(dt_sco[[col_var]])))
-    } else if (NROW(colors_vec) != NROW(unique(dt_sco[[col_var]]))) {
-      grDevices::colorRampPalette(colors_vec)(NROW(unique(dt_sco[[col_var]])))
-    } else {
-      colors_vec
-    }
-    names(fill_colors) <- unique(dt_sco[[col_var]])
-
-    plt <-
-      ggplot2::ggplot(data = dt_sco,
-                      mapping = ggplot2::aes(x = get(group_var), y = get(metric))) +
-      ggplot2::geom_hline(yintercept = 0, color = hline_color, linetype = "solid") +
-      ggplot2::geom_point(ggplot2::aes(fill = get(col_var)), size = -1, alpha = 0.25) +
-      ggplot2::geom_boxplot(ggplot2::aes(fill = get(col_var)),
-                            color = edge_color, alpha = 0.25, staplewidth = 0.5,
-                            na.rm = TRUE, outliers = FALSE, show.legend = FALSE) +
-      ggplot2::scale_fill_manual(name = col_var, values = fill_colors) +
-      ggplot2::guides(fill = ggplot2::guide_legend(override.aes = list(shape = 22, size = 10)))
-
+    fill_colors <- .get_boxplot_category_colors(dt_sco, col_var, colors_vec)
+    plt <- .plot_boxplot_by_category(dt_sco, group_var, metric, col_var, fill_colors, settings,
+                                     na_rm_points = FALSE)
   } else {
-    fill_color <- if (is.null(colors_vec) || !all(vapply(colors_vec, is_valid_color, logical(1)))) {
-      boxplot_fill
-    } else {
-      colors_vec[1]
-    }
-
-    plt <-
-      ggplot2::ggplot(data = dt_sco,
-                      mapping = ggplot2::aes(x = get(group_var), y = get(metric))) +
-      ggplot2::geom_hline(yintercept = 0, color = hline_color, linetype = "solid") +
-      ggplot2::geom_boxplot(fill = fill_color,
-                            color = edge_color, alpha = 0.25,
-                            outliers = FALSE, staplewidth = 0.5) +
+    fill_color <- .get_boxplot_fill_color(colors_vec, settings$boxplot_fill)
+    plt <- .plot_boxplot_plain(dt_sco, group_var, metric, fill_color, settings, na_rm = FALSE) +
       ggplot2::theme(legend.position = "none")
   }
 
-  # validation for coloring points
-  if (colored_pts_flag) {
-    if (NROW(unique(dt_sco[[point_var]])) >= 10) colored_pts_flag <- FALSE
-  }
-  # jitter point
-  if (colored_pts_flag) {
-    color_points <- get_qual_colors(NROW(unique(dt_sco[[point_var]])))
-    names(color_points) <- unique(dt_sco[[point_var]])
+  plt <- .add_boxplot_points(plt, dt_sco, point_var, colored_pts_flag, settings)
 
-    plt <- plt +
-      ggplot2::geom_jitter(mapping = ggplot2::aes(color = get(point_var)), size = 2, alpha = 0.75,
-                           width = 0.2, height = 0, na.rm = TRUE) +
-      ggplot2::scale_color_manual(name = drug_name, values = color_points) +
-      ggplot2::guides(color = ggplot2::guide_legend(title = point_var))
-  } else {
-    plt <- plt +
-      ggplot2::geom_jitter(color = jitter_poinst_color, alpha = 0.75,
-                           width = 0.2, height = 0, na.rm = TRUE)
-  }
-
-  # final
   plt <- plt +
     ggplot2::labs(title = plt_title,
                   y = get_hm_title(metric, normalization_type),
-                  x = "") +
-    .theme_bw() +
-    ggplot2::theme(axis.text.x = ggplot2::element_text(size = 8, angle = 90, vjust = 1, hjust = 1),
-                   axis.text.y = ggplot2::element_text(size = 8),
-                   plot.title = ggplot2::element_text(size = 10),
-                   panel.grid.minor = ggplot2::element_blank())
+                  x = "")
+  plt <- .add_boxplot_theme(plt)
 
   return(plt)
 }
@@ -933,14 +734,6 @@ plot_boxplot_metric_combo_by_CLs <- function(
   checkmate::assert_flag(grouped_flag)
   checkmate::assert_flag(colored_pts_flag)
   checkmate::assert_character(colors_vec, null.ok = TRUE)
-  boxplot_fill <-
-    .get_setting("BOXPLOT_FILL")
-  hline_color <-
-    .get_setting("HLINE_COLOR")
-  jitter_poinst_color <-
-    .get_setting("JITTER_POINST_COLOR")
-  edge_color <-
-    .get_setting("EDGE_COLOR")
 
   plt <-
     plot_boxplot_metric_combo(
@@ -1012,14 +805,6 @@ plot_boxplot_metric_combo_by_drugs <- function(
   checkmate::assert_string(fit_source, null.ok = TRUE)
   checkmate::assert_flag(colored_pts_flag)
   checkmate::assert_character(colors_vec, null.ok = TRUE)
-  boxplot_fill <-
-    .get_setting("BOXPLOT_FILL")
-  hline_color <-
-    .get_setting("HLINE_COLOR")
-  jitter_poinst_color <-
-    .get_setting("JITTER_POINST_COLOR")
-  edge_color <-
-    .get_setting("EDGE_COLOR")
 
   plt <-
     plot_boxplot_metric_combo(
@@ -1163,20 +948,9 @@ plot_boxplot_metric_combo_by_grp <- function(
   checkmate::assert_choice(named_n_mode, choices = c("top", "bottom"))
   checkmate::assert_flag(grouped_flag)
   checkmate::assert_character(colors_vec, null.ok = TRUE)
-  boxplot_fill <-
-    .get_setting("BOXPLOT_FILL")
-  hline_color <-
-    .get_setting("HLINE_COLOR")
-  jitter_poinst_color <-
-    .get_setting("JITTER_POINST_COLOR")
-  edge_color <-
-    .get_setting("EDGE_COLOR")
+  settings <- .get_boxplot_settings()
 
-  # filter data for normalization type
-  filter_expr <- substitute(normalization_type == norm_type & fit_source == fit_src,
-                            list(norm_type = normalization_type, fit_src = fit_source))
-  .warn_no_fit_source(dt_scores, normalization_type, fit_source)
-  dt_sco <- dt_scores[eval(filter_expr)]
+  dt_sco <- .filter_boxplot_data(dt_scores, normalization_type, fit_source)
   # filter by selection
   if (selection_var == cellline_name) {
     dt_sco <- dt_sco[get(selection_var) == selection_name, ]
@@ -1191,36 +965,14 @@ plot_boxplot_metric_combo_by_grp <- function(
   dt_sco <- dt_sco[, c(group_var, point_var, metric), with = FALSE]
 
   # update group (it depends on user choice for `group_names` and `selection_name`)
-  group_names_requested <- unique(group_names)
-  group_names <- if (is.null(group_names)) {
-    sort(unique(dt_sco[[group_var]]))
-  } else {
-    sort(intersect(unique(dt_sco[[group_var]]), group_names))
-  }
-  dt_sco <- dt_sco[get(group_var) %in% group_names, ]
+  groups <- .resolve_boxplot_groups(dt_sco, group_var, group_names)
+  dt_sco <- groups$dt
+  group_names <- groups$group_names
 
-  # check if there are more groups than rows in table
-  if (data.table::uniqueN(dt_sco[[group_var]]) >= NROW(dt_sco)) {
-    warning("Every group has only one value. Boxplots cannot be drawn properly, but individual points will be plotted.")
-  }
-  # check if there are more groups than 1
-  if (NROW(unique(dt_sco[[group_var]])) == 1) {
-    warning("The `group_var` sholud have more unique values than 1 to create boxplots.")
-  }
-
-  # coloring points by rank
-  data.table::setorderv(dt_sco, cols = metric)
-  dt_sco[, `:=`(is_labeled = FALSE, label = "")]
-  if (named_n > 0) {
-    named_n <- min(named_n, NROW(dt_sco)) # deal with less than n bigger than table
-    if (named_n_mode == "top") {
-      dt_sco <-
-        dt_sco[order(-get(metric)), ][seq_len(named_n), `:=`(is_labeled = TRUE, label = get(point_var))]
-    } else if (named_n_mode == "bottom") {
-      dt_sco <-
-        dt_sco[order(get(metric)), ][seq_len(named_n), `:=`(is_labeled = TRUE, label = get(point_var))]
-    }
-  }
+  # coloring points by rank; every row can be labeled
+  ranked <- .set_boxplot_rank_labels(dt_sco, metric, point_var, named_n, named_n_mode,
+                                     named_n_max = NROW(dt_sco))
+  dt_sco <- ranked$dt
 
   # plot
   plt_title <- sprintf("%s for %s by %s",
@@ -1233,63 +985,22 @@ plot_boxplot_metric_combo_by_grp <- function(
   dt_sco[[group_var]] <- factor(dt_sco[[group_var]], levels = group_names)
 
   if (grouped_flag) {
-    fill_colors <- .resolve_group_colors(group_names_requested = group_names_requested,
+    fill_colors <- .resolve_group_colors(group_names_requested = groups$group_names_requested,
                                          group_names = group_names,
                                          colors_vec = colors_vec)
-
-    plt <-
-      ggplot2::ggplot(data = dt_sco,
-                      mapping = ggplot2::aes(x = get(group_var),
-                                             y = get(metric))) +
-      ggplot2::geom_hline(yintercept = 0, color = hline_color, linetype = "solid") +
-      ggplot2::geom_boxplot(ggplot2::aes(fill = get(group_var)),
-                            color = edge_color, alpha = 0.25, staplewidth = 0.5,
-                            na.rm = TRUE, outliers = FALSE, show.legend = FALSE) +
-      ggplot2::scale_fill_manual(name = group_var, values = fill_colors) +
-      ggplot2::guides(fill = "none")
-
+    plt <- .plot_boxplot_by_group(dt_sco, group_var, metric, fill_colors, settings)
   } else {
-    fill_color <- if (is.null(colors_vec) || !all(vapply(colors_vec, is_valid_color, logical(1)))) {
-      boxplot_fill
-    } else {
-      colors_vec[1]
-    }
-
-    plt <-
-      ggplot2::ggplot(data = dt_sco,
-                      mapping = ggplot2::aes(x = get(group_var), y = get(metric))) +
-      ggplot2::geom_hline(yintercept = 0, color = hline_color, linetype = "solid") +
-      ggplot2::geom_boxplot(fill = fill_color,
-                            color = edge_color, alpha = 0.25,
-                            outliers = FALSE, staplewidth = 0.5)
+    fill_color <- .get_boxplot_fill_color(colors_vec, settings$boxplot_fill)
+    plt <- .plot_boxplot_plain(dt_sco, group_var, metric, fill_color, settings, na_rm = FALSE)
   }
 
-  # adding lbls and points colored when bottom
-  if (named_n > 0) {
-    plt <- plt +
-      ggrepel::geom_text_repel(data = dt_sco_lbl,
-                               mapping = ggplot2::aes(x = get(group_var),
-                                                      y = get(metric),
-                                                      label = label),
-                               size = 3, max.overlaps = 20, show.legend = FALSE)
-  }
-  plt <- plt +
-    ggplot2::geom_jitter(mapping = ggplot2::aes(color = is_labeled),
-                         size = 2, alpha = 0.75,
-                         width = 0.2, height = 0, na.rm = TRUE,
-                         show.legend = FALSE) +
-    ggplot2::scale_color_manual(values = c("TRUE" = "red", "FALSE" = jitter_poinst_color))
+  plt <- .add_boxplot_rank_layers(plt, dt_sco_lbl, group_var, metric, ranked$named_n, settings)
 
-  # final
   plt <- plt +
     ggplot2::labs(title = plt_title,
                   y = get_hm_title(metric, normalization_type),
-                  x = "") +
-    .theme_bw() +
-    ggplot2::theme(axis.text.x = ggplot2::element_text(size = 8, angle = 90, vjust = 1, hjust = 1),
-                   axis.text.y = ggplot2::element_text(size = 8),
-                   plot.title = ggplot2::element_text(size = 10),
-                   panel.grid.minor = ggplot2::element_blank())
+                  x = "")
+  plt <- .add_boxplot_theme(plt)
 
   return(plt)
 }
