@@ -130,6 +130,15 @@ test_that("plot_boxplot_metric_sa works as expected", {
                                       group_var = "CellLineName",
                                       with_inf = "yes"),
                "Assertion on 'with_inf' failed: Must be of type 'logical flag'")
+
+  # scenario: grouped boxes on unsorted rows, ordered by tissue, then by name
+  plt_9 <- plot_boxplot_metric_sa(dt_metrics[rev(seq_len(NROW(dt_metrics)))],
+                                  group_var = "CellLineName",
+                                  grouped_flag = TRUE)
+  ls_lbl_x <- unique(dt_metrics[, c("CellLineName", "Tissue"), with = FALSE])
+  data.table::setorderv(ls_lbl_x, c("Tissue", "CellLineName"))
+  expect_is(plt_9, "gg")
+  expect_equal(ggplot2::get_panel_scales(plt_9)$x$get_labels(), ls_lbl_x[["CellLineName"]])
 })
 
 test_that("plot_boxplot_metric_sa_by_CLs works as expected", {
@@ -178,6 +187,13 @@ test_that("plot_boxplot_metric_sa_by_CLs works as expected", {
   expect_length(plt_4[["layers"]], 3)
   expect_equal(NROW(unique(ggplot2::ggplot_build(plt_4)[["data"]][[3]][["colour"]])),
                NROW(unique(dt_metrics[["DrugName"]])))
+
+  # scenario: normalization type not in the rows, one warning
+  warns <- testthat::capture_warnings(
+    plt_5 <- plot_boxplot_metric_sa_by_CLs(dt_metrics[normalization_type == "GR"],
+                                           normalization_type = "RV"))
+  expect_length(warns, 1L)
+  expect_is(plt_5, "gg")
 })
 
 test_that("plot_boxplot_metric_sa_by_drugs works as expected", {
@@ -233,6 +249,13 @@ test_that("plot_boxplot_metric_sa_by_drugs works as expected", {
                sort(log10(dt_metrics[normalization_type == "GR", ][["xc50"]])))
   expect_equal(sort(ggplot2::get_panel_scales(plt_4)$x$get_labels()),
                sort(unique(dt_metrics[["DrugName"]])))
+
+  # scenario: normalization type not in the rows, one warning
+  warns <- testthat::capture_warnings(
+    plt_5 <- plot_boxplot_metric_sa_by_drugs(dt_metrics[normalization_type == "GR"],
+                                             normalization_type = "RV"))
+  expect_length(warns, 1L)
+  expect_is(plt_5, "gg")
 })
 
 test_that("plot_boxplot_metric_sa_by_grp works as expected", {
@@ -491,6 +514,18 @@ test_that("plot_boxplot_metric_sa_by_grp works as expected", {
                                              group_var = grp_var,
                                              with_inf = 0),
                "Assertion on 'with_inf' failed: Must be of type 'logical flag'")
+
+  # scenario: negative xc50, log10 gives NaN
+  dt_metrics_neg <- data.table::copy(dt_metrics)
+  dt_metrics_neg[DrugName == sel_name & CellLineName == "cellline_AA", xc50 := -0.5]
+  expect_warning({
+    plt_12 <- plot_boxplot_metric_sa_by_grp(dt_metrics_neg,
+                                            selection_var = sel_var,
+                                            selection_name = sel_name,
+                                            group_var = grp_var)
+  }, "NaNs produced")
+  expect_is(plt_12, "gg")
+  expect_false(-0.5 %in% ggplot2::ggplot_build(plt_12)[["data"]][[4]][["y"]])
 })
 
 test_that("plot_boxplot_metric_combo works as expected", {
@@ -624,6 +659,21 @@ test_that("plot_boxplot_metric_combo works as expected", {
                                          group_var = "CellLineName",
                                          colors_vec = 1:3),
                "Assertion on 'colors_vec' failed: Must be of type 'character'")
+
+  # scenario: NA scores are removed without warnings
+  dt_scores_na <- data.table::copy(dt_scores)
+  dt_scores_na[CellLineName == "cellline_AA", hsa_score := NA]
+  plt_8 <- plot_boxplot_metric_combo(dt_scores_na, group_var = "CellLineName")
+  expect_is(plt_8, "gg")
+  expect_warning(ggplot2::ggplot_build(plt_8), NA)
+  expect_length(ggplot2::ggplot_build(plt_8)[["data"]][[2]][["middle"]],
+                NROW(unique(dt_scores[["CellLineName"]])) - 1)
+
+  plt_9 <- plot_boxplot_metric_combo(dt_scores_na,
+                                     group_var = "CellLineName",
+                                     grouped_flag = TRUE)
+  expect_is(plt_9, "gg")
+  expect_warning(ggplot2::ggplot_build(plt_9), NA)
 })
 
 test_that("plot_boxplot_metric_combo_by_CLs works as expected", {
@@ -664,6 +714,13 @@ test_that("plot_boxplot_metric_combo_by_CLs works as expected", {
   expect_length(unique(ggplot2::ggplot_build(plt_3)[["data"]][[2]][["fill"]]),
                 NROW(unique(ls_lbl_x[["Tissue"]])))
   expect_true(grepl(NROW(ls_comb), plt_3[["labels"]][["title"]]))
+
+  # scenario: normalization type not in the rows, one warning
+  warns <- testthat::capture_warnings(
+    plt_4 <- plot_boxplot_metric_combo_by_CLs(dt_scores[normalization_type == "GR"],
+                                              normalization_type = "RV"))
+  expect_length(warns, 1L)
+  expect_is(plt_4, "gg")
 })
 
 test_that("plot_boxplot_metric_combo_by_drugs works as expected", {
@@ -699,6 +756,13 @@ test_that("plot_boxplot_metric_combo_by_drugs works as expected", {
   expect_equal(ggplot2::get_panel_scales(plt_4)$x$get_labels(), ls_comb)
   expect_equal(unique(ggplot2::ggplot_build(plt_4)[["data"]][[2]][["fill"]]), "#0000FF")
   expect_true(grepl(NROW(unique(dt_scores[["CellLineName"]])), plt_4[["labels"]][["title"]]))
+
+  # scenario: normalization type not in the rows, one warning
+  warns <- testthat::capture_warnings(
+    plt_5 <- plot_boxplot_metric_combo_by_drugs(dt_scores[normalization_type == "GR"],
+                                                normalization_type = "RV"))
+  expect_length(warns, 1L)
+  expect_is(plt_5, "gg")
 })
 
 test_that("plot_boxplot_metric_combo_by_grp works as expected", {
@@ -929,6 +993,61 @@ test_that("plot_boxplot_metric_combo_by_grp works as expected", {
                                                 group_var = grp_var,
                                                 colors_vec = 1:3),
                "Assertion on 'colors_vec' failed: Must be of type 'character'")
+
+  # scenario: NA scores are removed without warnings
+  dt_scores_na <- data.table::copy(dt_scores)
+  dt_scores_na[CellLineName == "cellline_MC" & DrugName_2 == "drug_021", hsa_score := NA]
+  plt_11 <- plot_boxplot_metric_combo_by_grp(dt_scores_na,
+                                             selection_var = "CellLineName",
+                                             selection_name = "cellline_MC",
+                                             group_var = "drug_moa")
+  expect_is(plt_11, "gg")
+  expect_warning(ggplot2::ggplot_build(plt_11), NA)
+
+  # scenario: drug pair with one row
+  dt_scores_one <- dt_scores[!(DrugName == "drug_001" & DrugName_2 == "drug_021") |
+                               (CellLineName == "cellline_AA" & normalization_type == "GR")]
+  expect_warning({
+    plt_12 <- plot_boxplot_metric_combo_by_grp(dt_scores_one,
+                                               selection_var = "DrugName",
+                                               selection_name = c("drug_001", "drug_021"),
+                                               group_var = "Tissue")
+  }, "Every group has only one value")
+  expect_is(plt_12, "gg")
+  expect_equal(ggplot2::get_panel_scales(plt_12)$x$get_labels(),
+               unique(dt_scores_one[CellLineName == "cellline_AA"][["Tissue"]]))
+
+  # scenario: drug pair without rows
+  expect_error(plot_boxplot_metric_combo_by_grp(dt_scores = dt_scores,
+                                                selection_var = "DrugName",
+                                                selection_name = c("drug_001", "drug_999"),
+                                                group_var = grp_var),
+               "No rows for the drug pair 'drug_001 x drug_999'.", fixed = TRUE)
+
+  # scenario: only rows with a score are labeled
+  dt_scores_na <- data.table::copy(dt_scores)
+  dt_scores_na[CellLineName == "cellline_AA" & DrugName_2 == "drug_021", hsa_score := NA]
+  plt_13 <- plot_boxplot_metric_combo_by_grp(dt_scores_na,
+                                             selection_var = "CellLineName",
+                                             selection_name = "cellline_AA",
+                                             group_var = "drug_moa",
+                                             named_n = 20)
+  n_scores <- NROW(dt_scores_na[CellLineName == "cellline_AA" & normalization_type == "GR" & !is.na(hsa_score)])
+  expect_is(plt_13, "gg")
+  expect_equal(
+    NROW(data.table::as.data.table(ggplot2::ggplot_build(plt_13)[["data"]][[4]])[colour == "red"]), n_scores)
+
+  # scenario: all scores NA
+  dt_scores_all_na <- data.table::copy(dt_scores)
+  dt_scores_all_na[CellLineName == "cellline_AA", hsa_score := NA]
+  plt_14 <- plot_boxplot_metric_combo_by_grp(dt_scores_all_na,
+                                             selection_var = "CellLineName",
+                                             selection_name = "cellline_AA",
+                                             group_var = "drug_moa")
+  expect_is(plt_14, "gg")
+  expect_length(plt_14[["layers"]], 3) # no labels layer
+  expect_true(grepl("NAs", ggplot2::ggplot_build(plt_14)[["plot"]][["labels"]][["caption"]]))
+  expect_null(plt_13[["labels"]][["caption"]])
 })
 
 test_that("plot_boxplot_metric_combo* accept a score column from a custom fit", {
